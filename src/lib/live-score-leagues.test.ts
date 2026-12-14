@@ -61,3 +61,14 @@ it('isolates publication errors so a broken league cannot starve another',async(
  expect(result.errors).toEqual([{leagueId:'league-1',gameweek:1,error:'publication failed'}]);
  expect(store.publishLeagueScores).toHaveBeenCalledTimes(2);
 });
+
+it('does not read, calculate, or publish scores for the confirmed skip, while another league can score the same round',async()=>{
+ const skipped='9dec3905-0882-46a8-a5a5-d87c79c3ac9c';
+ const store=mockStore();
+ store.affectedLeagueIds=async()=>[skipped,'another-league'];
+ store.scoringLeagueContexts.mockResolvedValue([{league:{calendar_competition:'La Liga',player_pool:'La Liga'},window:{gameweek:13,roster_lock_at:'2026-08-23T00:00:00Z'}}]);
+ const result=await refreshAffectedLeagueScores(store as unknown as LiveScoreStore,[10],now,[skipped]);
+ expect(result).toEqual({leagueRowsUpdated:2,leagueGameweeksUpdated:1,errors:[]});
+ expect(store.scoringWeekFixtures).toHaveBeenCalledExactlyOnceWith('another-league',13);
+ expect(store.publishLeagueScores).toHaveBeenCalledTimes(1);
+});

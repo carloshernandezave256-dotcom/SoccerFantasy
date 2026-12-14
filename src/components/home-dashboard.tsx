@@ -7,6 +7,7 @@ import { BottomNav } from "./bottom-nav";
 import { PlayerStatsDialog } from "./player-stats-dialog";
 import { resolveActiveLeague } from "@/lib/active-league";
 import { pendingWeekendForLeague } from "@/lib/pending-weekend-results";
+import { isConfirmedSkippedWeek, matchupsWhileSkipIsPending } from "@/lib/confirmed-week-skip";
 import { supabase } from "@/lib/supabase";
 import { useLanguage } from "@/lib/i18n";
 import { loadPlayerSeasonTotals } from "@/lib/player-season-totals";
@@ -293,11 +294,12 @@ export function HomeDashboard() {
         : pickData.filter((row) => row.user_id === user.id).length,
     );
     setWindowState(transactionWindow);
-    setPendingWeekend(pendingWeekendForLeague(active.league_id, matches, transactionWindow?.gameweek ?? 0));
+    const visibleMatchups=matchupsWhileSkipIsPending(active.league_id,matches,transactionWindow?.gameweek??0);
+    setPendingWeekend(pendingWeekendForLeague(active.league_id, visibleMatchups, transactionWindow?.gameweek ?? 0));
     setStandings((s.data ?? []) as Standing[]);
     setPlayerPulse(pulse);
     setHeadlineFixtures((fixtureResult.data ?? []) as RealFixture[]);
-    const myMatches = matches.filter(
+    const myMatches = visibleMatchups.filter(
       (x) => x.home_user_id === user.id || x.away_user_id === user.id,
     );
     const nextScheduledMatch = [...myMatches]
@@ -559,7 +561,7 @@ export function HomeDashboard() {
               <b>Manage league →</b>
             </Link>
           ) : null}
-          {windowState ? <p className="home-week-context">Gameweek {windowState.gameweek}<span aria-hidden="true"> · </span>{windowState.phase === "waivers" ? "Waivers open" : windowState.phase === "free_agency" ? "Free agency" : windowState.phase === "locked" ? "Rosters locked" : windowState.phase.replaceAll("_", " ")}</p> : null}
+          {pendingWeekend && windowState && league && isConfirmedSkippedWeek(league.league_id,windowState.gameweek) ? <p className="home-week-context">Gameweek {pendingWeekend.week}<span aria-hidden="true"> · </span>Scoring pending</p> : windowState ? <p className="home-week-context">Gameweek {windowState.gameweek}<span aria-hidden="true"> · </span>{windowState.phase === "waivers" ? "Waivers open" : windowState.phase === "free_agency" ? "Free agency" : windowState.phase === "locked" ? "Rosters locked" : windowState.phase.replaceAll("_", " ")}</p> : null}
         </div>
         <AccountMenu />
       </header>
