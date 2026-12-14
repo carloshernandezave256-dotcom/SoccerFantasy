@@ -9,6 +9,7 @@ import { returnEstimateLabel } from "@/lib/return-estimate";
 import { fantasyWeekWindow, fixtureInsideFantasyWeek } from "@/lib/fantasy-week-window";
 import { resolveActiveLeague } from "@/lib/active-league";
 import { pendingWeekendForLeague } from "@/lib/pending-weekend-results";
+import { isConfirmedSkippedWeek, matchupsWhileSkipIsPending } from "@/lib/confirmed-week-skip";
 import { PendingWeekendResults } from "./pending-weekend-results";
 import { PlayerHeadshot } from "./player-headshot";
 import { partitionMatchupLineup, selectMatchupLineup } from "@/lib/matchup-lineup";
@@ -162,15 +163,17 @@ export function RealMatchup(){
     const firstScheduledWeek=Math.min(...loadedMatchups.map(matchup=>matchup.gameweek));
     const currentWeek=windowWeek||scoredWeek||(Number.isFinite(firstScheduledWeek)?firstScheduledWeek:1);
     const requestedWeek=Number(query.get("week"));
-    const pending=pendingWeekendForLeague(active.league_id,loadedMatchups,currentWeek);
+    const visibleMatchups=matchupsWhileSkipIsPending(active.league_id,loadedMatchups,currentWeek);
+    const pending=pendingWeekendForLeague(active.league_id,visibleMatchups,currentWeek);
     setActiveWeek(currentWeek);
     setGameweek(
-      loadedMatchups.some(matchup=>matchup.gameweek===requestedWeek)
+      visibleMatchups.some(matchup=>matchup.gameweek===requestedWeek)
         ? requestedWeek
-        : pending?.week??currentWeek,
+        : pending?.week??(visibleMatchups.some(matchup=>matchup.gameweek===currentWeek)
+          ? currentWeek : Math.max(1,...visibleMatchups.map(matchup=>matchup.gameweek))),
     );
     setManagers((orderResult.data??[]) as Manager[]);
-    setMatchups(loadedMatchups);
+    setMatchups(visibleMatchups);
     setLoading(false);
   },[]);
 
@@ -241,7 +244,8 @@ export function RealMatchup(){
   const featured=useMemo(()=>weekFixtures.find(matchup=>matchup.id===selectedMatchupId)??weekFixtures.find(matchup=>matchup.home_user_id===userId||matchup.away_user_id===userId)??weekFixtures[0]??null,[weekFixtures,userId,selectedMatchupId]);
   const pendingWeekend=league?pendingWeekendForLeague(league.league_id,matchups,activeWeek):null;
   const viewingPendingWeekend=pendingWeekend?.week===gameweek;
-  const maxWeek=Math.max(1,...matchups.map(matchup=>matchup.gameweek));
+  const availableWeeks=[...new Set(matchups.map(matchup=>matchup.gameweek))].sort((a,b)=>a-b);
+  const weekIndex=availableWeeks.indexOf(gameweek);
   const seasonTotalByPlayer=useMemo(()=>new Map(seasonTotals.map(total=>[total.player_id,total])),[seasonTotals]);
   const recentScoresByPlayer=useMemo(()=>{
     const scores=new Map<number,number[]>();
@@ -381,12 +385,12 @@ export function RealMatchup(){
   const freshness=lastUpdated?(()=>{const seconds=Math.max(0,Math.floor((now-lastUpdated.getTime())/1000));if(seconds<15)return"Updated just now";if(seconds<60)return`Updated ${seconds}s ago`;const minutes=Math.floor(seconds/60);return`Updated ${minutes}m ago`})():"Waiting for first score sync";
 
   return <PageShell eyebrow={league?.league_name??"LEAGUE MATCHUPS"} title="Head to head">
-    <div className="gameweek-picker"><button aria-label="Previous gameweek" disabled={gameweek===1} onClick={()=>{setSelectedMatchupId(null);setGameweek(week=>week-1)}}>←</button><label>Gameweek<select value={gameweek} onChange={event=>{setSelectedMatchupId(null);setGameweek(Number(event.target.value))}}>{Array.from({length:maxWeek},(_,index)=>index+1).map(week=><option key={week}>{week}</option>)}</select></label><button aria-label="Next gameweek" disabled={gameweek===maxWeek} onClick={()=>{setSelectedMatchupId(null);setGameweek(week=>week+1)}}>→</button></div>
+    <div className="gameweek-picker"><button aria-label="Previous gameweek" disabled={weekIndex<=0} onClick={()=>{setSelectedMatchupId(null);setGameweek(availableWeeks[weekIndex-1])}}>←</button><label>Gameweek<select value={gameweek} onChange={event=>{setSelectedMatchupId(null);setGameweek(Number(event.target.value))}}>{availableWeeks.map(week=><option key={week}>{week}</option>)}</select></label><button aria-label="Next gameweek" disabled={weekIndex<0||weekIndex>=availableWeeks.length-1} onClick={()=>{setSelectedMatchupId(null);setGameweek(availableWeeks[weekIndex+1])}}>→</button></div>
     {loading&&!viewingPendingWeekend&&teams.length===0?<section className="panel empty-state">Loading the league schedule…</section>:null}
     {message?<section className="panel empty-state">{message}</section>:null}
     {viewingPendingWeekend?<><PendingWeekendResults weekend={pendingWeekend}/>
       <section className="panel fixture-list" aria-label={`Week ${gameweek} fantasy pairings`}>
-        <div className="section-row"><h2>Week {gameweek} fantasy pairings</h2><span className="muted-chip">{weekFixtures.length}</span></div>
+        <div className="section-row"><div><h2>Week {gameweek} fantasy pairings</h2>{league && isConfirmedSkippedWeek(league.league_id,activeWeek)?<p className="score-context">The midweek round was skipped. Its pairings carry forward without any midweek points.</p>:null}</div><span className="muted-chip">{weekFixtures.length}</span></div>
         {weekFixtures.map(matchup=>(
           <div className="fixture-row" key={matchup.id}>
             <span>{managers.find(manager=>manager.user_id===matchup.home_user_id)?.team_name??"Home team"}</span>

@@ -1,5 +1,6 @@
 import { buildLeaguePlayerScoreRows } from "./live-score-domain";
 import { LiveScoreStore } from "./live-score-store";
+import { isConfirmedSkippedWeek } from "./confirmed-week-skip";
 
 export type LeagueRefreshSummary = {
   leagueRowsUpdated: number;
@@ -21,6 +22,7 @@ export async function refreshAffectedLeagueScores(
     try {
       for (const { league, window } of await store.scoringLeagueContexts(leagueId)) {
         if (!league || !window || new Date(window.roster_lock_at) > now) continue;
+        if (isConfirmedSkippedWeek(leagueId, window.gameweek)) continue;
         try {
           if(await store.gameweekFinalized(leagueId,window.gameweek))continue;
           const weekFixtures=await store.scoringWeekFixtures(leagueId,window.gameweek);

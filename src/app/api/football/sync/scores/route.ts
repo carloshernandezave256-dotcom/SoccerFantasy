@@ -3,6 +3,7 @@ import {syncSportMonksSchedules} from "@/lib/sportmonks-schedules";
 import {isDeveloperRequest} from "@/lib/developer-auth";
 import {LiveScoreStore} from "@/lib/live-score-store";
 import {synchronizeFixtureScores} from "@/lib/live-score-sync";
+import {isConfirmedSkippedWeek} from "@/lib/confirmed-week-skip";
 
 const competitions:Record<string,number>={"Premier League":39,"La Liga":140,"Serie A":135,"Bundesliga":78,"Ligue 1":61};
 type Fixture={fixture:{id:number;date:string;status:{short:string}};league:{round:string};teams:{home:{id:number;name:string};away:{id:number;name:string}};goals:{home:number|null;away:number|null}};
@@ -44,6 +45,8 @@ export async function POST(request:NextRequest){
   const gameweek=windowRows[0]?.gameweek;
   if(!gameweek)return NextResponse.json({error:"This league does not have an active fantasy gameweek."},{status:409});
 
+  if(isConfirmedSkippedWeek(body.leagueId,gameweek))return NextResponse.json({ok:true,skipped:true,message:"This midweek round was skipped; no fantasy points will be published for it."});
+
   const now=new Date();
   const season=now.getUTCMonth()<=5?now.getUTCFullYear()-1:now.getUTCFullYear();
   const store=new LiveScoreStore(supabaseUrl,serviceRoleKey);
@@ -57,6 +60,7 @@ export async function POST(request:NextRequest){
     const context=await store.leagueContext(body.leagueId);
     const activeWeek=context.window?.gameweek;
     if(!activeWeek)return NextResponse.json({error:"No active fantasy gameweek."},{status:409});
+    if(isConfirmedSkippedWeek(body.leagueId,activeWeek))return NextResponse.json({ok:true,skipped:true,message:"This midweek round was skipped; no fantasy points will be published for it."});
     if(await store.gameweekFinalized(body.leagueId,activeWeek))return NextResponse.json({ok:true,message:"This fantasy week is finalized; scores were preserved.",requestsUsed:scheduleBodies.length,seasonFixturesCached:fixtureRows.length});
     const scoringFixtures=await store.scoringWeekFixtures(body.leagueId,activeWeek);
     const candidates=scoringFixtures.filter(f=>f.status!=="EXCLUDED"&&new Date(f.kickoff)<=now);
