@@ -6,6 +6,7 @@ import { AccountMenu } from "./account-menu";
 import { BottomNav } from "./bottom-nav";
 import { PlayerStatsDialog } from "./player-stats-dialog";
 import { resolveActiveLeague } from "@/lib/active-league";
+import { pendingWeekendForLeague } from "@/lib/pending-weekend-results";
 import { supabase } from "@/lib/supabase";
 import { useLanguage } from "@/lib/i18n";
 import { loadPlayerSeasonTotals } from "@/lib/player-season-totals";
@@ -155,6 +156,7 @@ export function HomeDashboard() {
     [order, setOrder] = useState<Manager[]>([]),
     [picks, setPicks] = useState<Pick[]>([]),
     [matchup, setMatchup] = useState<Matchup | null>(null),
+    [pendingWeekend, setPendingWeekend] = useState<ReturnType<typeof pendingWeekendForLeague>>(null),
     [playerPulse, setPlayerPulse] = useState<PlayerPulse[]>([]),
     [statsPlayer, setStatsPlayer] = useState<PlayerPulse | null>(null),
     [headlineFixtures, setHeadlineFixtures] = useState<RealFixture[]>([]),
@@ -291,6 +293,7 @@ export function HomeDashboard() {
         : pickData.filter((row) => row.user_id === user.id).length,
     );
     setWindowState(transactionWindow);
+    setPendingWeekend(pendingWeekendForLeague(active.league_id, matches, transactionWindow?.gameweek ?? 0));
     setStandings((s.data ?? []) as Standing[]);
     setPlayerPulse(pulse);
     setHeadlineFixtures((fixtureResult.data ?? []) as RealFixture[]);
@@ -577,6 +580,17 @@ export function HomeDashboard() {
           <p>Once you join, Home becomes your season command center.</p>
           <Link className="primary-button" href="/league">
             Open leagues
+          </Link>
+        </section>
+      ) : null}
+      {league && pendingWeekend?.leagueId === league.league_id ? (
+        <section className="panel home-matchup-card">
+          <div className="section-row">
+            <div><p className="eyebrow">Week {pendingWeekend.week} · {pendingWeekend.dateLabel}</p><h2>Weekend results</h2></div>
+            <span className="home-status live">Scoring pending</span>
+          </div>
+          <Link className="home-card-link" href={`/matchup?league=${league.league_id}&week=${pendingWeekend.week}`}>
+            View Week {pendingWeekend.week} games <span aria-hidden="true">→</span>
           </Link>
         </section>
       ) : null}

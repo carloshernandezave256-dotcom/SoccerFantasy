@@ -89,3 +89,9 @@
 .impact-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.impact-grid article{border-color:color-mix(in srgb,var(--lime) 28%,var(--line));background:linear-gradient(155deg,#12251a,#07110c);box-shadow:0 14px 30px #0005}.impact-grid article:nth-child(2){border-color:color-mix(in srgb,var(--gold) 32%,var(--line));background:linear-gradient(155deg,#272518,#0a100b)}.impact-grid article>header{color:var(--lime);letter-spacing:.04em}.impact-grid article:nth-child(2)>header,.impact-grid article:nth-child(2) button>b{color:var(--gold)}.impact-grid .player-headshot{box-shadow:0 0 0 2px #ffffff16}
 @media(max-width:680px){.impact-grid{grid-template-columns:1fr}}
 @media(max-width:420px){.matchday-kicker{font-size:8px}.matchday-hero{grid-template-columns:minmax(0,1fr) 48px minmax(0,1fr);min-height:205px;padding-inline:10px}.matchday-manager{grid-template-rows:14px 57px minmax(42px,auto) 25px}.manager-monogram{width:57px;height:57px;border-radius:20px;font-size:20px}.matchday-manager strong{align-items:center;max-width:none;min-height:42px;font-size:clamp(11px,3.4vw,15px)}.matchday-manager span{padding-inline:6px;font-size:9px}.matchday-vs>span{grid-template-columns:1fr 7px 1fr;width:44px;height:40px;border-radius:12px}.matchday-vs>span b{font-size:12px}.matchday-vs>span i{height:21px}.matchday-history{margin-inline:10px}}
+
+/* Keep real football results readable separately from unposted fantasy scores. */
+.pending-weekend-fixture { border-top: 1px solid var(--line); }
+.pending-weekend-fixture > .score-context { margin-block: 0.65rem 0.15rem; }
+.pending-weekend-fixture > .fixture-row { border-top: 0; }
+.pending-weekend-fixture .fixture-row > span { min-width: 0; overflow-wrap: anywhere; }

@@ -8,6 +8,8 @@ import { type LedgerEntry } from "@/lib/scoring";
 import { returnEstimateLabel } from "@/lib/return-estimate";
 import { fantasyWeekWindow, fixtureInsideFantasyWeek } from "@/lib/fantasy-week-window";
 import { resolveActiveLeague } from "@/lib/active-league";
+import { pendingWeekendForLeague } from "@/lib/pending-weekend-results";
+import { PendingWeekendResults } from "./pending-weekend-results";
 import { PlayerHeadshot } from "./player-headshot";
 import { partitionMatchupLineup, selectMatchupLineup } from "@/lib/matchup-lineup";
 import { fixtureForClub, normalizeClubName, playerDataStatusCopy, resolvePlayerDataStatus, type PlayerDataStatus, type PlayerFixture } from "@/lib/matchup-player-status";
@@ -111,6 +113,7 @@ export function RealMatchup(){
   const[managers,setManagers]=useState<Manager[]>([]);
   const[matchups,setMatchups]=useState<Matchup[]>([]);
   const[gameweek,setGameweek]=useState(1);
+  const[activeWeek,setActiveWeek]=useState(1);
   const[teams,setTeams]=useState<TeamView[]>([]);
   const[standings,setStandings]=useState<Standing[]>([]);
   const[seasonTotals,setSeasonTotals]=useState<PlayerSeasonTotal[]>([]);
@@ -133,7 +136,8 @@ export function RealMatchup(){
     setUserId(user.id);
     const{data:leagueData}=await supabase.rpc("my_leagues");
     const leagues=(leagueData??[]) as League[];
-    const active=resolveActiveLeague(leagues,new URLSearchParams(window.location.search).get("league"))??null;
+    const query=new URLSearchParams(window.location.search);
+    const active=resolveActiveLeague(leagues,query.get("league"))??null;
     setLeague(active);
     if(!active){setMessage("Create or join a league to generate your schedule.");setLoading(false);return}
     if(active.game_format==="draft"){
@@ -156,8 +160,15 @@ export function RealMatchup(){
     const scoredWeek=Number((scoreWeekResult.data as {gameweek?:number}|null)?.gameweek)||0;
     const windowWeek=Number(((windowResult.data??[]) as Array<{gameweek?:number}>)[0]?.gameweek)||0;
     const firstScheduledWeek=Math.min(...loadedMatchups.map(matchup=>matchup.gameweek));
-    const activeWeek=windowWeek||scoredWeek||(Number.isFinite(firstScheduledWeek)?firstScheduledWeek:1);
-    setGameweek(activeWeek);
+    const currentWeek=windowWeek||scoredWeek||(Number.isFinite(firstScheduledWeek)?firstScheduledWeek:1);
+    const requestedWeek=Number(query.get("week"));
+    const pending=pendingWeekendForLeague(active.league_id,loadedMatchups,currentWeek);
+    setActiveWeek(currentWeek);
+    setGameweek(
+      loadedMatchups.some(matchup=>matchup.gameweek===requestedWeek)
+        ? requestedWeek
+        : pending?.week??currentWeek,
+    );
     setManagers((orderResult.data??[]) as Manager[]);
     setMatchups(loadedMatchups);
     setLoading(false);
@@ -199,7 +210,17 @@ export function RealMatchup(){
     const channel=supabase.channel(`matchup-live-${league.league_id}`)
       .on("postgres_changes",{event:"*",schema:"public",table:"lineup_players",filter:`league_id=eq.${league.league_id}`},refreshLineups)
       .on("postgres_changes",{event:"*",schema:"public",table:"league_player_scores",filter:`league_id=eq.${league.league_id}`},refreshLineups)
-      .on("postgres_changes",{event:"*",schema:"public",table:"league_matchups",filter:`league_id=eq.${league.league_id}`},refreshLineups)
+      .on("postgres_changes",{event:"*",schema:"public",table:"league_matchups",filter:`league_id=eq.${league.league_id}`},payload=>{
+        const next=payload.new as Partial<Matchup>;
+        if(payload.eventType==="UPDATE" && next.id && next.status){
+          setMatchups(current=>{
+            const weekend=pendingWeekendForLeague(league.league_id,current,activeWeek);
+            if(weekend?.week!==next.gameweek)return current;
+            return current.map(matchup=>matchup.id===next.id?{...matchup,...next}:matchup);
+          });
+        }
+        refreshLineups();
+      })
       .subscribe();
     // Realtime is primary. This database-only heartbeat covers a temporarily
     // interrupted websocket without causing another football-provider request.
@@ -214,10 +235,12 @@ export function RealMatchup(){
       window.clearInterval(heartbeat);
       void supabase.removeChannel(channel);
     };
-  },[league]);
+  },[league,activeWeek]);
 
   const weekFixtures=useMemo(()=>matchups.filter(matchup=>matchup.gameweek===gameweek),[matchups,gameweek]);
   const featured=useMemo(()=>weekFixtures.find(matchup=>matchup.id===selectedMatchupId)??weekFixtures.find(matchup=>matchup.home_user_id===userId||matchup.away_user_id===userId)??weekFixtures[0]??null,[weekFixtures,userId,selectedMatchupId]);
+  const pendingWeekend=league?pendingWeekendForLeague(league.league_id,matchups,activeWeek):null;
+  const viewingPendingWeekend=pendingWeekend?.week===gameweek;
   const maxWeek=Math.max(1,...matchups.map(matchup=>matchup.gameweek));
   const seasonTotalByPlayer=useMemo(()=>new Map(seasonTotals.map(total=>[total.player_id,total])),[seasonTotals]);
   const recentScoresByPlayer=useMemo(()=>{
@@ -264,7 +287,7 @@ export function RealMatchup(){
     },{homeWins:0,awayWins:0,draws:0});
   },[featured,previousMeetings]);
   useEffect(()=>{
-    if(!featured||!league)return;
+    if(!featured||!league||viewingPendingWeekend)return;
     const request=++refreshRequest.current;
     void(async()=>{
       setLoading(true);
@@ -353,15 +376,27 @@ export function RealMatchup(){
         setLoading(false);setRefreshing(false);
       }
     })();
-  },[featured,league,managers,gameweek,lineupVersion]);
+  },[featured,league,managers,gameweek,lineupVersion,viewingPendingWeekend]);
 
   const freshness=lastUpdated?(()=>{const seconds=Math.max(0,Math.floor((now-lastUpdated.getTime())/1000));if(seconds<15)return"Updated just now";if(seconds<60)return`Updated ${seconds}s ago`;const minutes=Math.floor(seconds/60);return`Updated ${minutes}m ago`})():"Waiting for first score sync";
 
   return <PageShell eyebrow={league?.league_name??"LEAGUE MATCHUPS"} title="Head to head">
     <div className="gameweek-picker"><button aria-label="Previous gameweek" disabled={gameweek===1} onClick={()=>{setSelectedMatchupId(null);setGameweek(week=>week-1)}}>←</button><label>Gameweek<select value={gameweek} onChange={event=>{setSelectedMatchupId(null);setGameweek(Number(event.target.value))}}>{Array.from({length:maxWeek},(_,index)=>index+1).map(week=><option key={week}>{week}</option>)}</select></label><button aria-label="Next gameweek" disabled={gameweek===maxWeek} onClick={()=>{setSelectedMatchupId(null);setGameweek(week=>week+1)}}>→</button></div>
-    {loading&&teams.length===0?<section className="panel empty-state">Loading the league schedule…</section>:null}
+    {loading&&!viewingPendingWeekend&&teams.length===0?<section className="panel empty-state">Loading the league schedule…</section>:null}
     {message?<section className="panel empty-state">{message}</section>:null}
-    {featured&&teams.length===2?<>
+    {viewingPendingWeekend?<><PendingWeekendResults weekend={pendingWeekend}/>
+      <section className="panel fixture-list" aria-label={`Week ${gameweek} fantasy pairings`}>
+        <div className="section-row"><h2>Week {gameweek} fantasy pairings</h2><span className="muted-chip">{weekFixtures.length}</span></div>
+        {weekFixtures.map(matchup=>(
+          <div className="fixture-row" key={matchup.id}>
+            <span>{managers.find(manager=>manager.user_id===matchup.home_user_id)?.team_name??"Home team"}</span>
+            <b>vs</b>
+            <span>{managers.find(manager=>manager.user_id===matchup.away_user_id)?.team_name??"Away team"}</span>
+          </div>
+        ))}
+      </section>
+    </>:null}
+    {!viewingPendingWeekend&&featured&&teams.length===2?<>
       <section className={`match-card gameweek-score real-score${featured.status==="scheduled"?" matchday-preview":""}`}>
         {featured.status==="scheduled"?<>
           <div className="matchday-kicker"><span>MATCHUP PREVIEW</span><b>GAMEWEEK {gameweek}</b></div>
@@ -396,6 +431,6 @@ export function RealMatchup(){
       <section className="panel fixture-list"><div className="section-row"><div><h2>Gameweek {gameweek} fixtures</h2><small className="lineup-state">Open any matchup to view both Starting XIs, benches and scoring cards.</small></div><span className="muted-chip">{weekFixtures.length}</span></div>{weekFixtures.map(matchup=><button className={`fixture-row fixture-button${featured.id===matchup.id?" active":""}`} key={matchup.id} onClick={()=>{if(featured.id===matchup.id)return;setTeams([]);setSelectedMatchupId(matchup.id);setSelected(null);window.scrollTo({top:0,behavior:"smooth"})}} aria-label={`Open ${managers.find(manager=>manager.user_id===matchup.home_user_id)?.team_name??"home team"} versus ${managers.find(manager=>manager.user_id===matchup.away_user_id)?.team_name??"away team"}`} aria-current={featured.id===matchup.id?"true":undefined}><span>{managers.find(manager=>manager.user_id===matchup.home_user_id)?.team_name}</span><b>{matchup.status==="scheduled"?"VS":`${Number(matchup.home_score)}–${Number(matchup.away_score)}`}</b><span>{managers.find(manager=>manager.user_id===matchup.away_user_id)?.team_name}</span><i aria-hidden="true">›</i></button>)}</section>
       <section className="panel standings-result"><div className="section-row"><h2>League table</h2><span className="muted-chip">FINALIZED RESULTS</span></div><p className="score-context">Records and league points include finalized matchups only.</p><div className="standings-head"><span>#</span><span>Team</span><span>P</span><span>W-D-L</span><span>Pts</span><span>FP</span></div>{standings.map(row=><div className="standing-row" key={row.user_id}><span>{row.rank}</span><strong>{row.team_name}</strong><span>{row.played}</span><span>{row.wins}-{row.draws}-{row.losses}</span><b>{row.points}</b><span>{Number(row.fantasy_points)}</span></div>)}</section>
     </>:null}
-    {selected?<MatchupPlayerDialog player={selected} gameweek={gameweek} lastUpdated={lastUpdated} onClose={()=>setSelected(null)}/>:null}
+    {!viewingPendingWeekend&&selected?<MatchupPlayerDialog player={selected} gameweek={gameweek} lastUpdated={lastUpdated} onClose={()=>setSelected(null)}/>:null}
   </PageShell>;
 }
