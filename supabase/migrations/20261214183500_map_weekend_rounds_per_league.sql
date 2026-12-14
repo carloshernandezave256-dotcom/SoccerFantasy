@@ -162,7 +162,7 @@ $function$;
 
 create or replace function private.freeze_gameweek_fixtures(p_league_id uuid,p_gameweek smallint)
 returns void language plpgsql security definer set search_path='' as $$
-declare v_lock timestamptz;v_start timestamptz;v_count integer;v_provider_round smallint;v_friday timestamptz;
+declare v_lock timestamptz;v_start timestamptz;v_count integer;v_provider_round smallint;v_friday timestamptz;v_expected_first timestamptz;
 begin
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_league_id::text||':'||p_gameweek::text,0));
   if private.fantasy_week_is_skipped(p_league_id,p_gameweek)
@@ -179,7 +179,7 @@ begin
     where l.id=p_league_id and not exists(select 1 from public.league_headline_fixtures f
       where f.league_id=p_league_id and f.competition=required.competition_name)
   ) then return;end if;
-  select c.official_round,c.weekend_start into v_provider_round,v_friday
+  select c.official_round,c.weekend_start,c.first_kickoff into v_provider_round,v_friday,v_expected_first
     from private.league_weekend_calendar c
     where c.league_id=p_league_id and c.gameweek=p_gameweek;
   if v_friday is not null then
@@ -197,7 +197,15 @@ begin
     elsif extract(dow from v_start at time zone 'UTC')=0 then v_start:=v_start-interval '2 days';end if;
   end if;
   insert into private.gameweek_fixture_sets values(p_league_id,p_gameweek,v_start,v_start+interval '7 days');
-  with rounds as (
+  with weekend_clusters as (
+    select f.competition,f.gameweek,
+      (date_trunc('week',(f.kickoff at time zone 'UTC')+interval '3 days')-interval '3 days') at time zone 'UTC' as friday,
+      count(*) as matches
+    from public.league_headline_fixtures f
+    where v_friday is not null and f.league_id=p_league_id
+      and extract(isodow from f.kickoff at time zone 'UTC') in (1,5,6,7)
+    group by 1,2,3
+  ), rounds as (
     select f.competition,f.gameweek,min(f.kickoff) as first_kickoff,
       count(*) filter(where f.kickoff>=v_start and f.kickoff<v_start+case when extract(dow from v_start at time zone 'UTC')=5 then interval '4 days' else interval '7 days' end) as inside_count
     from public.league_headline_fixtures f where f.league_id=p_league_id group by f.competition,f.gameweek
@@ -207,7 +215,14 @@ begin
     where (l.player_pool='All Top Five' or r.competition=l.player_pool)
       and r.inside_count>0
       and ((r.competition=l.calendar_competition and r.gameweek=v_provider_round)
-        or (r.competition<>l.calendar_competition and r.first_kickoff>=v_start and r.first_kickoff<v_start+interval '7 days'))
+        or (r.competition<>l.calendar_competition and (
+          (v_friday is null and r.first_kickoff>=v_start and r.first_kickoff<v_start+interval '7 days')
+          or (v_friday is not null and r.inside_count>=2 and not exists (
+            select 1 from weekend_clusters w
+            where w.competition=r.competition and w.gameweek=r.gameweek
+              and w.friday<>v_friday and w.matches>=r.inside_count
+          ))
+        )))
     order by r.competition,r.inside_count desc,r.gameweek asc
   )
   insert into private.gameweek_fixture_members
@@ -215,7 +230,11 @@ begin
   from public.league_headline_fixtures f join chosen c on c.competition=f.competition and c.gameweek=f.gameweek
   where f.league_id=p_league_id and f.kickoff>=v_start and f.kickoff<v_start+interval '7 days';
   get diagnostics v_count=row_count;
-  if v_count=0 then delete from private.gameweek_fixture_sets where league_id=p_league_id and gameweek=p_gameweek;end if;
+  -- A stale plan must not create a scoring set with an incorrect lock anchor.
+  if v_count=0 or (v_friday is not null and v_expected_first is distinct from
+      (select min(original_kickoff) from private.gameweek_fixture_members
+       where league_id=p_league_id and gameweek=p_gameweek))
+  then delete from private.gameweek_fixture_sets where league_id=p_league_id and gameweek=p_gameweek;end if;
 end;$$;
 
 

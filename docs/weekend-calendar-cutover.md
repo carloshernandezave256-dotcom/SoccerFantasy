@@ -67,3 +67,18 @@ same official round still counts. An opted-in calendar with no verified
 next row pauses instead of silently using a provider round as the week.
 Populate future verified mappings before kickoff; the planner is not yet
 an automatically running calendar service.
+
+### Verify split rounds and match the scoring set
+
+For an opted-in calendar, a secondary competition round belongs to its
+unique busiest Friday–Monday cluster, with at least two matches. An early
+fixture or isolated make-up does not move the round. If the cluster is tied,
+the provider does not establish a unique home: review it rather than guessing.
+Only include that round's eligible fixtures in the seven-day window; a
+Tuesday in the selected round stays, a standalone Tuesday does not.
+
+The regression uses the same fixture rows for the TypeScript planner and
+PostgreSQL freeze, including a split round modeled on La Liga Matchday 23.
+For each live cutover, compare exact fixture IDs per competition and the first
+kickoff against the planner, player display, and roster-lock time before
+releasing any scores. An empty or partial scoring set is not a success.

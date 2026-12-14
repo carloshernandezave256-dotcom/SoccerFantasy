@@ -25,6 +25,27 @@ function weekendFriday(ms: number) {
   return offset === null ? null : midnight(ms) - offset * dayMs;
 }
 
+// Match the SQL freeze: a secondary round belongs to its unique largest
+// Friday–Monday cluster (at least two matches), NOT its earliest fixture.
+function secondaryWeekendHome(fixtures: readonly Fixture[], primary: string) {
+  const counts = new Map<string, Map<number, number>>();
+  for (const f of fixtures) {
+    if (f.competition === primary) continue;
+    const start = weekendFriday(Date.parse(f.kickoff));
+    if (start === null) continue;
+    const key = JSON.stringify([f.competition, f.officialRound]);
+    const clusters = counts.get(key) ?? new Map<number, number>();
+    clusters.set(start, (clusters.get(start) ?? 0) + 1);
+    counts.set(key, clusters);
+  }
+  const homes = new Map<string, number>();
+  for (const [key, clusters] of counts) {
+    const [first, second] = [...clusters].sort((a, b) => b[1] - a[1]);
+    if (first[1] >= 2 && first[1] > (second?.[1] ?? 0)) homes.set(key, first[0]);
+  }
+  return homes;
+}
+
 // Produce a read-only plan. Never infer that absent/partial schedule data is
 // proof of a skipped week, reuse a postponed round, or change a settled pairing.
 export function planWeekendMatchupCarry(
@@ -83,6 +104,7 @@ export function planWeekendMatchupCarry(
     throw new Error("There are not enough known weekends to preserve all remaining pairings.");
   }
   const ids = new Set<number>();
+  const secondaryHomes = secondaryWeekendHome(fixtures, competition);
   return sourceWeeks.map((sourceWeek, index) => {
     const friday = weekendDates[index];
     const { round } = windows.get(friday)!;
@@ -92,7 +114,9 @@ export function planWeekendMatchupCarry(
       startsAt: new Date(friday).toISOString(),
       endsAt: new Date(friday + 7 * dayMs - 1).toISOString(),
     };
-    const selected = fixturesForFantasyWeek([...fixtures], window, { [competition]: round });
+    const eligible = fixtures.filter(f => f.competition === competition ||
+      secondaryHomes.get(JSON.stringify([f.competition, f.officialRound])) === friday);
+    const selected = fixturesForFantasyWeek(eligible, window, { [competition]: round });
     const selectedIds = selected.map(f => f.fixtureId);
     if (new Set(selectedIds).size !== selectedIds.length || selectedIds.some(id => ids.has(id))) {
       throw new Error("One or more fixtures would be counted twice.");

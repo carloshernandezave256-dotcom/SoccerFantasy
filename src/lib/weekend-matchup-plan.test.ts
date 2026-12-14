@@ -19,6 +19,7 @@ const fixtures = [
   fixture(11, 16, "2026-12-21"), // lone make-up must not claim the weekend
   fixture(12, 17, "2026-12-19"), fixture(13, 17, "2026-12-20"),
   fixture(14, 16, "2026-12-11", "La Liga"), // before first EPL kickoff
+  fixture(20, 16, "2026-12-13", "La Liga"),
   fixture(15, 17, "2026-12-15", "La Liga"), // unrelated midweek
 ];
 const matchups = [
@@ -30,7 +31,7 @@ describe("weekend-only matchup carry", () => {
     const [first, second] = planWeekendMatchupCarry(calendar, matchups, fixtures, new Set([12]));
     expect(first).toMatchObject({sourceWeek:13, gameweek:14, officialRound:15,
       freezeAt:"2026-12-11T19:00:00.000Z",
-      fixtureIds:[5,6,7,8,14],
+      fixtureIds:[5,6,7,8,14,20],
       pairings:[{id:"original", home_user_id:"originala", away_user_id:"originalb"}]});
     expect(second).toMatchObject({sourceWeek:14, gameweek:15, officialRound:17, fixtureIds:[12,13]});
   });
