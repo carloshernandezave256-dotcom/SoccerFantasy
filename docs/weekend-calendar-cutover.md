@@ -82,3 +82,36 @@ PostgreSQL freeze, including a split round modeled on La Liga Matchday 23.
 For each live cutover, compare exact fixture IDs per competition and the first
 kickoff against the planner, player display, and roster-lock time before
 releasing any scores. An empty or partial scoring set is not a success.
+
+### December 16 production preflight (read-only)
+
+The acknowledged score and wrap journals returned HTTP 502 with no ingestion
+or publication errors in the recorded summary; the blocked-gameweek entry is
+the old frozen Week 13. This is not evidence of an API outage. The database
+does not yet have the skip table, so the player-preview guard is not sufficient.
+
+Production has 30 saved matchups over six source weeks (13–18). The first
+six candidate weekend clusters in the current headline cache are:
+
+| Fantasy week | Weekend begins | EPL round | First cached kickoff (UTC) |
+| --- | --- | --- | --- |
+| 14 | Dec 11 | 15 | Dec 11 19:30 |
+| 15 | Dec 18 | 16 | Dec 18 17:30 |
+| 16 | Dec 25 | 17 | Dec 26 12:30 |
+| 17 | Jan 1 | 19 | Jan 1 20:00 |
+| 18 | Jan 15 | 21 | Jan 15 17:30 |
+| 19 | Jan 22 | 22 | Jan 22 19:30 |
+
+These are dry-run candidates, not published deadlines. Dec 18 starts with
+Serie A at 9:30 a.m. Pacific, before Bundesliga; the league lock offset is
+currently zero. No Ligue 1 matches are in that cached weekend; verify the
+off-week rather than filling it with an unrelated round. The holiday test
+checks that 30 pairing IDs and home/away orientation survive, skipped
+midweeks do not consume a pairing, and the earliest secondary-league
+kickoff sets the lock anchor.
+
+Week 14 still has seven final fixtures without complete player evidence:
+1575253, 1575254, 1570489, 1570491, 1552849, 1552850 and 1557511. Five
+are unmatched player identities and two have conflicting profiles. Treat
+these as ingestion work, not zero-point appearances. Do not promote
+calendar-only changes as a working rollover.
