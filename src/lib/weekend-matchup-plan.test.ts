@@ -47,3 +47,29 @@ describe("weekend-only matchup carry", () => {
     ], new Set())).toThrow(/overlap/);
   });
 });
+
+it("preserves all 30 remaining pairings across the observed holiday calendar", () => {
+  const source = Array.from({length: 6}, (_, i) => Array.from({length: 5}, (_, j) =>
+    pairing(`p${i}-${j}`, i + 13, i === 0 ? "live" : "scheduled"))).flat();
+  const primaryDates = [
+    [15, "2026-12-12", "2026-12-14"], [16, "2026-12-19", "2026-12-21"],
+    [17, "2026-12-26", "2026-12-27"], [18, "2026-12-29", "2026-12-30"],
+    [19, "2027-01-02", "2027-01-03"], [20, "2027-01-05", "2027-01-06"],
+    [21, "2027-01-16", "2027-01-17"], [22, "2027-01-23", "2027-01-24"],
+  ] as const;
+  const holiday = primaryDates.flatMap(([round, a, b]) => [
+    fixture(round * 10, round, a), fixture(round * 10 + 1, round, b),
+  ]);
+  const earlyItaly = {fixtureId: 301, officialRound: 16, competition: "Serie A", kickoff: "2026-12-18T17:30:00Z"};
+  const plan = planWeekendMatchupCarry(calendar, source, [
+    ...holiday, earlyItaly, fixture(302, 16, "2026-12-20", "Serie A"),
+    fixture(303, 13, "2026-12-11", "Bundesliga"), fixture(304, 13, "2026-12-13", "Bundesliga"),
+  ], new Set([12]));
+  expect(plan.map(p => [p.sourceWeek, p.gameweek, p.officialRound])).toEqual([
+    [13,14,15],[14,15,16],[15,16,17],[16,17,19],[17,18,21],[18,19,22],
+  ]);
+  expect(plan[1].freezeAt).toBe("2026-12-18T17:30:00.000Z");
+  expect(plan[1].fixtureIds).toContain(301);
+  expect(plan.flatMap(p => p.pairings)).toEqual(source.map(({id,home_user_id,away_user_id}) =>
+    ({id,home_user_id,away_user_id})));
+});
