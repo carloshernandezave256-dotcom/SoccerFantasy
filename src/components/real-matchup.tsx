@@ -388,9 +388,9 @@ export function RealMatchup(){
     <div className="gameweek-picker"><button aria-label="Previous gameweek" disabled={weekIndex<=0} onClick={()=>{setSelectedMatchupId(null);setGameweek(availableWeeks[weekIndex-1])}}>←</button><label>Gameweek<select value={gameweek} onChange={event=>{setSelectedMatchupId(null);setGameweek(Number(event.target.value))}}>{availableWeeks.map(week=><option key={week}>{week}</option>)}</select></label><button aria-label="Next gameweek" disabled={weekIndex<0||weekIndex>=availableWeeks.length-1} onClick={()=>{setSelectedMatchupId(null);setGameweek(availableWeeks[weekIndex+1])}}>→</button></div>
     {loading&&!viewingPendingWeekend&&teams.length===0?<section className="panel empty-state">Loading the league schedule…</section>:null}
     {message?<section className="panel empty-state">{message}</section>:null}
-    {viewingPendingWeekend?<><PendingWeekendResults weekend={pendingWeekend}/>
+    {viewingPendingWeekend?<>
       <section className="panel fixture-list" aria-label={`Week ${gameweek} fantasy pairings`}>
-        <div className="section-row"><div><h2>Week {gameweek} fantasy pairings</h2>{league && isConfirmedSkippedWeek(league.league_id,activeWeek)?<p className="score-context">The midweek round was skipped. Its pairings carry forward without any midweek points.</p>:null}</div><span className="muted-chip">{weekFixtures.length}</span></div>
+        <div className="section-row"><div><h2>Week {gameweek} fantasy pairings</h2>{league && isConfirmedSkippedWeek(league.league_id,activeWeek)?<p className="score-context">The midweek round was skipped. Its pairings carry forward without any midweek points.</p>:null}</div><span className="home-status live">Scoring pending</span></div>
         {weekFixtures.map(matchup=>(
           <div className="fixture-row" key={matchup.id}>
             <span>{managers.find(manager=>manager.user_id===matchup.home_user_id)?.team_name??"Home team"}</span>
@@ -399,6 +399,10 @@ export function RealMatchup(){
           </div>
         ))}
       </section>
+      <details className="panel">
+        <summary>Real-world weekend results</summary>
+        <PendingWeekendResults weekend={pendingWeekend}/>
+      </details>
     </>:null}
     {!viewingPendingWeekend&&featured&&teams.length===2?<>
       <section className={`match-card gameweek-score real-score${featured.status==="scheduled"?" matchday-preview":""}`}>
