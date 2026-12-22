@@ -1,0 +1,34 @@
+import {PGlite} from '@electric-sql/pglite';
+import {readFile} from 'node:fs/promises';
+import assert from 'node:assert/strict';
+import {initializeRolloverDatabase,seedRolloverLeague,certifyFixture} from './regression-rollover-db.mjs';
+const db=new PGlite();
+const sql=await readFile(new URL('../supabase/migrations/20261222152937_weekend_recovery.sql',import.meta.url),'utf8');
+try {
+ await initializeRolloverDatabase(s=>db.exec(s));
+ const q=db.query.bind(db);
+ const {league}=await seedRolloverLeague(q,1,{pool:'Premier League'});
+ await db.exec(sql.split('select cron.schedule')[0]);
+ await db.exec(`update league_transaction_windows set gameweek=17;
+   update league_headline_fixtures set gameweek=gameweek+16;
+   update league_headline_fixtures set status='2H' where fixture_id=101;
+   insert into private.void_rounds values('${league}',18,'[]');
+   select private.recover_weekend();`);
+ const weeks=async()=> (await q('select gameweek from league_transaction_windows order by gameweek')).rows.map(r=>r.gameweek);
+ assert.deepEqual(await weeks(),[17]);
+ await db.exec(`update league_headline_fixtures set status='FT' where fixture_id=101;
+   select private.recover_weekend();
+   select private.recover_weekend();
+   select private.open_next_gameweek('${league}',17::smallint);`);
+ assert.deepEqual(await weeks(),[17,19]);
+ assert.equal((await q('select * from finalized_gameweek_locks')).rows.length,0);
+ assert.equal((await q('select * from lineup_gameweek_players where gameweek=17')).rows.length,18);
+ assert.equal((await q('select * from league_player_scores where gameweek=19')).rows.length,18);
+ await db.exec('insert into football_fixture_cache select fixture_id,status,kickoff,null from league_headline_fixtures');
+ await certifyFixture(q,101,new Date(Date.now()-3600000),101);
+ const retries=async()=> (await q('select * from pending_scoring_fixtures()')).rows.map(r=>r.fixture_id);
+ assert.deepEqual(await retries(),[102]);
+ await db.exec('delete from football_fixture_player_stats');
+ assert.deepEqual(await retries(),[102,101]);
+ console.log('Weekend recovery, delayed proof, skip, and targeted retries passed.');
+} catch(e){console.error(e.message,e.where,e.stack?.slice(0,400));process.exitCode=1;}finally{await db.close();}

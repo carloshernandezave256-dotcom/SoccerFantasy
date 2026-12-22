@@ -37,16 +37,32 @@ export function fixtureSides(f:SMFixture){
  return {home,away,homeScore:score(home.id),awayScore:score(away.id)};
 }
 export async function profileMap(f:SMFixture,teams:SMTeam[],namesOnly=true){
- const db=adminDb();const profiles=f.lineups.filter(l=>{
-  if(!l.player&&unusedSportMonksSubstitute(f,l))return false;
-  return true;
- }).map(l=>{
+ const db=adminDb();const profiles=f.lineups.filter(l=>!unusedSportMonksSubstitute(f,l)).map(l=>{
   const team=teams.find(t=>t.sportmonks_id===l.team_id);
   if(!team||!l.player||l.player.id!==l.player_id)throw new Error(`Missing SportMonks profile or team for ${l.player_name}`);
   return {player:l.player,club:team.club,competition:team.competition};
  });
- const result=await checked(db.rpc('sync_sportmonks_profiles',{p_profiles:profiles,p_names_only:namesOnly}));
- const issues=(result.issues??[]) as Array<{sportmonksId:number|null;name:string|null;reason:string;candidateIds:number[]}>;
+ const sync=()=>checked(db.rpc('sync_sportmonks_profiles',{p_profiles:profiles,p_names_only:namesOnly}));
+ let result=await sync();
+ type Issue={sportmonksId:number|null;name:string|null;reason:string;candidateIds:number[]};
+ const squads=new Map<number,Array<{player_id:number;player:SMPlayer}>>();
+ let repaired=false;
+ for(const issue of (result.issues??[]) as Issue[]){
+  if(!issue.sportmonksId||!['no_candidate','conflicting_profile_attributes'].includes(issue.reason))continue;
+  const lineup=f.lineups.find(l=>l.player_id===issue.sportmonksId&&!unusedSportMonksSubstitute(f,l));
+  if(!lineup)continue;
+  const team=lineup.team_id;
+  if(!squads.has(team)){
+   const squad=await allPages<{player_id:number;player:SMPlayer}>(`squads/teams/${team}`,{include:'player'});
+   squads.set(team,squad.rows);
+  }
+  const rows=squads.get(team)!.filter(row=>row.player_id===issue.sportmonksId);
+  if(rows.length!==1||rows[0].player?.id!==issue.sportmonksId)continue;
+  const fixed=await checked(db.rpc('repair_scoring_identity',{p_fixture:f.id,p_team:team,p_player:rows[0].player}));
+  if(fixed===true)repaired=true;
+ }
+ if(repaired)result=await sync();
+ const issues=(result.issues??[]) as Issue[];
  const required=issues.filter(issue=>f.lineups.some(l=>l.player_id===issue.sportmonksId&&!unusedSportMonksSubstitute(f,l)));
  if(required.length)throw new Error(`Unresolved SportMonks identities: ${required.map(issue=>`${issue.name??issue.sportmonksId}: ${issue.reason}${issue.candidateIds.length?` (canonical candidates ${issue.candidateIds.join(', ')})`:''}`).join('; ')}`);
  return result.playerMap as Record<string,number>;

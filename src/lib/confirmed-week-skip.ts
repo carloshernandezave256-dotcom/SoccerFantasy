@@ -7,7 +7,7 @@ export const week13Skip = {
 } as const;
 
 export function isConfirmedSkippedWeek(leagueId: string, gameweek: number) {
-  return leagueId === week13Skip.leagueId && gameweek === week13Skip.gameweek;
+  return leagueId === week13Skip.leagueId && [week13Skip.gameweek, 18].includes(gameweek);
 }
 
 type Pairing = {

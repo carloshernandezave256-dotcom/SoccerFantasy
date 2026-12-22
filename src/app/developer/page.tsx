@@ -1,4 +1,5 @@
 "use client";
+import { ScoringAlerts } from "@/components/scoring-alerts";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -61,6 +62,7 @@ export default function DeveloperPage() {
         </section>
       ) : (
         <>
+          <ScoringAlerts />
           <section className="panel">
             <p className="eyebrow">TARGET LEAGUE</p>
             <h2>Score synchronization</h2>
