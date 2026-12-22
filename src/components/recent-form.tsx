@@ -52,3 +52,26 @@ export function RecentForm({matches,club,loading}:{matches:Match[];club:string;l
     </div>
   </section>;
 }
+
+type SeasonMatch=Match & {
+  goals:number; assists:number; shots_on_target:number; completed_passes:number;
+  tackles_won:number; saves:number; goals_conceded:number;
+};
+
+export function SeasonSummary({matches,position}:{matches:SeasonMatch[];position:string}){
+  if(!matches.length)return null;
+  const sum=(key:keyof SeasonMatch)=>matches.reduce((n,m)=>n+Number(m[key]??0),0);
+  const apps=matches.filter(m=>m.minutes>0);
+  const clean=apps.filter(m=>m.goals_conceded===0&&/^(FT|FINAL|AET|PEN)$/i.test(m.status)).length;
+  const defensive=position==="GK"||position==="DEF";
+  const stats=[
+    ["Apps",apps.length],["Minutes",sum("minutes")],["Goals",sum("goals")],["Assists",sum("assists")],
+    ["Shots on target",sum("shots_on_target")],["Passes",sum("completed_passes")],
+    position==="GK"?["Saves",sum("saves")]:["Tackles won",sum("tackles_won")],
+    defensive?["Clean sheets",clean]:["FP / app",apps.length?(sum("points")/apps.length).toFixed(1):"—"]
+  ];
+  return <section className="xi-season">
+    <header><strong>Season totals</strong><b>{sum("points")} FP</b></header>
+    <dl>{stats.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+  </section>;
+}

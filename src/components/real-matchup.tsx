@@ -1,5 +1,5 @@
 "use client";
-import {RecentForm} from "./recent-form";
+import {RecentForm,SeasonSummary} from "./recent-form";
 import { TeamSymbol } from "@/components/team-symbol";
 import {DoubtfulNotice} from "./doubtful-warning";
 
@@ -28,7 +28,7 @@ type Player={id:number;full_name:string;position:string;club:string;competition?
 type TeamView={userId:string;name:string;score:number;players:Player[];bench:Player[];lineupSet:boolean};
 type ScoreRow={player_id:number;rating:number|null;minutes:number;goals:number;assists:number;shots_on_target:number;big_chances_missed:number;completed_passes:number;tackles_won:number;penalty_goals:number;penalties_missed:number;penalties_conceded:number;saves:number;penalties_saved:number;goals_conceded:number;yellow_cards:number;second_yellow_cards:number;red_cards:number;own_goals:number;stats_received:boolean;status:"not_started"|"live"|"final";fantasy_points:number|string;score_ledger:LedgerEntry[]};
 type RecentScoreRow={player_id:number;gameweek:number;fantasy_points:number|string;minutes:number;status:string};
-type HistoryRow={fixture_id:number;gameweek:number;kickoff:string;rating:number|null;minutes:number;goals:number;assists:number;shots_on_target:number;completed_passes:number;saves:number;goals_conceded:number;yellow_cards:number;red_cards:number;status:string;home_team:string;away_team:string;home_score:number|null;away_score:number|null;points:number|string};
+type HistoryRow={tackles_won:number;fixture_id:number;gameweek:number;kickoff:string;rating:number|null;minutes:number;goals:number;assists:number;shots_on_target:number;completed_passes:number;saves:number;goals_conceded:number;yellow_cards:number;red_cards:number;status:string;home_team:string;away_team:string;home_score:number|null;away_score:number|null;points:number|string};
 type Standing={rank:number;user_id:string;team_name:string;played:number;wins:number;draws:number;losses:number;points:number;fantasy_points:number|string};
 type HeadlineFixture=PlayerFixture&ProjectionFixture&{competition:string;gameweek:number};
 
@@ -83,7 +83,6 @@ function fixtureLabel(fixture:PlayerFixture|null,club:string){
 function MatchupPlayerDialog({player,gameweek,lastUpdated,onClose}:{player:Player;gameweek:number;lastUpdated:Date|null;onClose:()=>void}){
   const[history,setHistory]=useState<HistoryRow[]>([]),[historyLoading,setHistoryLoading]=useState(true);
   useEffect(()=>{let active=true;setHistoryLoading(true);void supabase.rpc("player_season_history",{p_player_id:player.id}).then(({data})=>{if(active){setHistory((data??[]) as HistoryRow[]);setHistoryLoading(false)}});return()=>{active=false}},[player.id]);
-  const season=useMemo(()=>history.reduce((total,row)=>({points:total.points+Number(row.points),appearances:total.appearances+(row.minutes>0?1:0),minutes:total.minutes+row.minutes,goals:total.goals+row.goals,assists:total.assists+row.assists}),{points:0,appearances:0,minutes:0,goals:0,assists:0}),[history]);
   const started=player.dataStatus!=="upcoming";
   const fixture=player.fixture;
   const returnDate=player.expected_return;
@@ -99,7 +98,8 @@ function MatchupPlayerDialog({player,gameweek,lastUpdated,onClose}:{player:Playe
         {player.injured?<section className="matchup-availability"><small>AVAILABILITY</small><strong>{player.injury_reason??player.injury_type??"Unavailable"}</strong>{returnDate?<span>Expected return: {returnEstimateLabel(returnDate)}</span>:null}</section>:null}
         <DoubtfulNotice playerId={player.id}/><section className="matchup-points-hero"><div><small>{player.isBench?"BENCH POINTS":"GAMEWEEK POINTS"}</small><strong>{player.score}</strong></div>{player.captain?<div><small>BEFORE CAPTAIN</small><strong>{player.baseScore}</strong><span>+50% applied</span></div>:null}{player.rating!==null?<div><small>API RATING</small><strong>{player.rating.toFixed(1)}</strong></div>:null}</section>
         {started&&statItems.length?<section className="matchup-live-stats">{statItems.map(item=><div key={item.label}><strong>{item.value}</strong><small>{item.label}</small></div>)}</section>:null}
-        <section className="matchup-season-block"><div className="section-row"><div><p className="eyebrow">SEASON SNAPSHOT</p><h3>Form and production</h3></div><span className="muted-chip">{historyLoading?"LOADING":`${season.points} PTS`}</span></div><div className="matchup-season-stats"><div><strong>{season.appearances}</strong><small>Apps</small></div><div><strong>{season.minutes}</strong><small>Minutes</small></div><div><strong>{season.goals}</strong><small>Goals</small></div><div><strong>{season.assists}</strong><small>Assists</small></div></div><RecentForm key={player.id} matches={history} club={player.club} loading={historyLoading}/></section>
+        <RecentForm key={player.id} matches={history} club={player.club} loading={historyLoading}/>
+        {!historyLoading&&<SeasonSummary matches={history} position={player.position}/>}
         <section className="matchup-ledger-block"><div className="section-row"><div><p className="eyebrow">SCORING LEDGER</p><h3>{started?"How the points were earned":"Available when the match starts"}</h3></div></div>{started?(player.ledger.length?<><div className="ledger">{player.ledger.map(entry=><div key={entry.code}><span><strong>{entry.label}</strong><small>{entry.detail}</small></span><b className={entry.points<0?"negative":"positive"}>{entry.points>0?"+":""}{entry.points}</b></div>)}</div><div className="ledger-reconcile"><span>Ledger total</span><strong>{player.score} pts</strong></div></>:<div className="ledger-empty"><strong>{playerDataStatusCopy[player.dataStatus].title}</strong><p>{playerDataStatusCopy[player.dataStatus].detail}</p></div>):<div className="ledger-empty"><strong>Scoring has not opened</strong><p>The itemized ledger will appear here as soon as this player’s fixture begins.</p></div>}</section>
         {player.isBench?<p className="bench-points-note">These points show the player’s performance but are excluded from the matchup total.</p>:null}<p className="matchup-report-freshness">{lastUpdated?`Stored data refreshed ${lastUpdated.toLocaleTimeString([], {hour:"numeric",minute:"2-digit",second:"2-digit"})}`:"Waiting for the first stored-data refresh"}</p>
       </div>

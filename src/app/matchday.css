@@ -147,3 +147,10 @@ body{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-se
 .xi-form-detail{border-top:1px solid #ffffff22;padding-top:10px;font-size:13px;overflow-wrap:anywhere}
 .xi-form-detail small{margin-top:4px}
 .xi-ledger>summary{font-weight:800}
+.xi-season{margin:14px 0;padding:14px;border:1px solid #ffffff19;border-radius:18px;background:#0d1b18;color:#f7faf8}
+.xi-season header{display:flex;align-items:center;justify-content:space-between;font-size:15px}
+.xi-season header b{color:#bdff43}
+.xi-season dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:12px 0 0;gap:10px 4px}
+.xi-season dl div{display:flex;flex-direction:column-reverse;justify-content:flex-end;text-align:center;border-top:1px solid #ffffff19;padding-top:8px}
+.xi-season dt{color:#b4c4be;font-size:11px;line-height:1.25}
+.xi-season dd{margin:0 0 3px;font-size:17px;font-weight:800;font-variant-numeric:tabular-nums}
