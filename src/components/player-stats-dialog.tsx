@@ -22,7 +22,7 @@ export function PlayerStatsDialog({leagueId,player,onClose}:{leagueId:string;pla
     void(async()=>{
       const [ledgerResult,scoreResult,fixtureResult]=await Promise.all([
         supabase.from("league_player_scores").select("gameweek,fantasy_points,score_ledger").eq("league_id",leagueId).eq("player_id",player.id).order("gameweek",{ascending:false}).limit(5),
-        supabase.rpc("player_season_history",{p_player_id:player.id}),supabase.from("league_headline_fixtures").select("fixture_id,gameweek,competition,kickoff,status,home_team,away_team,home_score,away_score").eq("league_id",leagueId).order("kickoff",{ascending:true})]);
+        supabase.rpc("player_form_history",{p_player_id:player.id}),supabase.from("league_headline_fixtures").select("fixture_id,gameweek,competition,kickoff,status,home_team,away_team,home_score,away_score").eq("league_id",leagueId).order("kickoff",{ascending:true})]);
       if(!active)return;
       setLedgers((ledgerResult.data??[]).filter(d=>Array.isArray(d.score_ledger)&&d.score_ledger.length));
       setScores((scoreResult.data??[]) as ScoreRow[]);setFixtures(((fixtureResult.data??[]) as Fixture[]).filter(fixture=>isPlayersClub(fixture.home_team,player.club)||isPlayersClub(fixture.away_team,player.club)));setLoading(false)})();return()=>{active=false}},[leagueId,player.id,player.club,refreshVersion]);
