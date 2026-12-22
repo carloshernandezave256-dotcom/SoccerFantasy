@@ -1,4 +1,5 @@
 "use client";
+import { TeamSymbol } from "@/components/team-symbol";
 import {DoubtfulNotice} from "./doubtful-warning";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -76,10 +77,7 @@ function fixtureLabel(fixture:PlayerFixture|null,club:string){
   if(!fixture)return"Fixture pending";
   return `${normalizeClubName(fixture.home_team)===normalizeClubName(club)?"vs":"@"} ${fixtureOpponent(fixture,club)}`;
 }
-function teamMonogram(name:string){
-  const words=name.trim().split(/\s+/).filter(Boolean);
-  return (words.length>1?`${words[0][0]}${words.at(-1)?.[0]??""}`:words[0]?.slice(0,2)??"XI").toUpperCase();
-}
+
 
 function MatchupPlayerDialog({player,gameweek,lastUpdated,onClose}:{player:Player;gameweek:number;lastUpdated:Date|null;onClose:()=>void}){
   const[history,setHistory]=useState<HistoryRow[]>([]),[historyLoading,setHistoryLoading]=useState(true);
@@ -412,9 +410,9 @@ export function RealMatchup(){
         {featured.status==="scheduled"?<>
           <div className="matchday-kicker"><span>MATCHUP PREVIEW</span><b>GAMEWEEK {gameweek}</b></div>
           <div className="matchday-hero">
-            <div className="matchday-manager home"><small>HOME XI</small><div className="manager-monogram" aria-hidden="true">{teamMonogram(managerPreviews[0].team.name)}</div><strong>{managerPreviews[0].team.name}</strong><span>{managerPreviews[0].standing?`#${managerPreviews[0].standing.rank} · ${managerPreviews[0].standing.wins}-${managerPreviews[0].standing.draws}-${managerPreviews[0].standing.losses}`:"Season opening"}</span></div>
+            <div className="matchday-manager home"><small>HOME XI</small><TeamSymbol league={league?.league_id??""} members={managers} id={teams[0].userId} size={84}/><strong>{managerPreviews[0].team.name}</strong><span>{managerPreviews[0].standing?`#${managerPreviews[0].standing.rank} · ${managerPreviews[0].standing.wins}-${managerPreviews[0].standing.draws}-${managerPreviews[0].standing.losses}`:"Season opening"}</span></div>
             <div className="matchday-vs"><span aria-label="versus"><b>V</b><i aria-hidden="true"/><b>S</b></span></div>
-            <div className="matchday-manager away"><small>AWAY XI</small><div className="manager-monogram" aria-hidden="true">{teamMonogram(managerPreviews[1].team.name)}</div><strong>{managerPreviews[1].team.name}</strong><span>{managerPreviews[1].standing?`#${managerPreviews[1].standing.rank} · ${managerPreviews[1].standing.wins}-${managerPreviews[1].standing.draws}-${managerPreviews[1].standing.losses}`:"Season opening"}</span></div>
+            <div className="matchday-manager away"><small>AWAY XI</small><TeamSymbol league={league?.league_id??""} members={managers} id={teams[1].userId} size={84}/><strong>{managerPreviews[1].team.name}</strong><span>{managerPreviews[1].standing?`#${managerPreviews[1].standing.rank} · ${managerPreviews[1].standing.wins}-${managerPreviews[1].standing.draws}-${managerPreviews[1].standing.losses}`:"Season opening"}</span></div>
           </div>
           <div className="matchday-history"><span>HEAD TO HEAD</span><strong>{previousMeetings.length?`${headToHead.homeWins}–${headToHead.draws}–${headToHead.awayWins}`:"First meeting"}</strong></div>
           {forecast?<section className="matchup-forecast" aria-label="Form-based matchup forecast">
@@ -431,7 +429,7 @@ export function RealMatchup(){
           <p className="matchday-note" aria-live="polite"><span/>Live scores and player ledgers take over at kickoff.</p>
         </>:<>
           <span className="simulation-chip">{featured.status==="final"?"FINAL":"PROVISIONAL"}</span>
-          <div className="versus"><div><strong>{teams[0].score}</strong><span>{teams[0].name}</span></div><div className="versus-mark">VS</div><div><strong>{teams[1].score}</strong><span>{teams[1].name}</span></div></div>
+          <div className="versus"><div><TeamSymbol league={league?.league_id??""} members={managers} id={teams[0].userId} size={52}/><strong>{teams[0].score}</strong><span>{teams[0].name}</span></div><div className="versus-mark">VS</div><div><TeamSymbol league={league?.league_id??""} members={managers} id={teams[1].userId} size={52}/><strong>{teams[1].score}</strong><span>{teams[1].name}</span></div></div>
           <div className="progress"><span style={{width:teams[0].score+teams[1].score>0?`${teams[0].score/(teams[0].score+teams[1].score)*100}%`:"50%"}}/></div>
           <div className="match-status">{refreshing?"Updating scores…":featured.status==="live"?"Points may change until this matchup is finalized":"Matchup complete"}</div>
           <p className="score-freshness" aria-live="polite">{refreshing?"Synchronizing latest stored data…":featured.status==="final"?`${freshness} · finalized result`:freshness}</p>
@@ -452,7 +450,7 @@ export function RealMatchup(){
         })}</div> : <div className="lineup-pitch shared-matchup-pitch"><span className="pitch-markings" aria-hidden="true"/>{teams[0]?<div className="pitch-half home-half">{homePitchRows.map(position=>{const players=teams[0].players.filter(player=>player.position===position);return <div className={`pitch-row ${position.toLowerCase()}`} key={`home-${position}`} style={{gridTemplateColumns:`repeat(${Math.max(players.length,1)}, minmax(0, 1fr))`}}>{players.map(player=><PitchPlayer player={player} onSelect={setSelected} key={player.id}/>)}</div>})}</div>:null}{teams[1]?<div className="pitch-half away-half">{awayPitchRows.map(position=>{const players=teams[1].players.filter(player=>player.position===position);return <div className={`pitch-row ${position.toLowerCase()}`} key={`away-${position}`} style={{gridTemplateColumns:`repeat(${Math.max(players.length,1)}, minmax(0, 1fr))`}}>{players.map(player=><PitchPlayer player={player} onSelect={setSelected} key={player.id}/>)}</div>})}</div>:null}</div>}{teams.some(team=>team.players.length===0)?<p className="empty-state">A starting XI has not been saved for this matchup yet.</p>:null}</section>
       <section className="panel matchup-bench-card"><div className="section-row"><div><p className="eyebrow">SQUAD DEPTH</p><h2>Bench performance</h2><small className="lineup-state">Points shown here are not included in the matchup total.</small></div><span className="muted-chip">BENCH</span></div><div className="bench-matchup-grid">{teams.map(team=><article className="team-bench" key={team.userId}><header><strong>{team.name}</strong><span>{team.bench.reduce((total,player)=>total+player.score,0)} bench pts</span></header><div className="bench-player-list">{team.bench.length?team.bench.map(player=><BenchPlayer player={player} onSelect={setSelected} key={player.id}/>):<p className="empty-state">No bench has been saved for this lineup.</p>}</div></article>)}</div></section>
       <section className="panel fixture-list"><div className="section-row"><div><h2>Gameweek {gameweek} fixtures</h2><small className="lineup-state">Open any matchup to view both Starting XIs, benches and scoring cards.</small></div><span className="muted-chip">{weekFixtures.length}</span></div>{weekFixtures.map(matchup=><button className={`fixture-row fixture-button${featured.id===matchup.id?" active":""}`} key={matchup.id} onClick={()=>{if(featured.id===matchup.id)return;setTeams([]);setSelectedMatchupId(matchup.id);setSelected(null);window.scrollTo({top:0,behavior:"smooth"})}} aria-label={`Open ${managers.find(manager=>manager.user_id===matchup.home_user_id)?.team_name??"home team"} versus ${managers.find(manager=>manager.user_id===matchup.away_user_id)?.team_name??"away team"}`} aria-current={featured.id===matchup.id?"true":undefined}><span>{managers.find(manager=>manager.user_id===matchup.home_user_id)?.team_name}</span><b>{matchup.status==="scheduled"?"VS":`${Number(matchup.home_score)}–${Number(matchup.away_score)}`}</b><span>{managers.find(manager=>manager.user_id===matchup.away_user_id)?.team_name}</span><i aria-hidden="true">›</i></button>)}</section>
-      <section className="panel standings-result"><div className="section-row"><h2>League table</h2><span className="muted-chip">FINALIZED RESULTS</span></div><p className="score-context">Records and league points include finalized matchups only.</p><div className="standings-head"><span>#</span><span>Team</span><span>P</span><span>W-D-L</span><span>Pts</span><span>FP</span></div>{standings.map(row=><div className="standing-row" key={row.user_id}><span>{row.rank}</span><strong>{row.team_name}</strong><span>{row.played}</span><span>{row.wins}-{row.draws}-{row.losses}</span><b>{row.points}</b><span>{Number(row.fantasy_points)}</span></div>)}</section>
+      <section className="panel standings-result"><div className="section-row"><h2>League table</h2><span className="muted-chip">FINALIZED RESULTS</span></div><p className="score-context">Records and league points include finalized matchups only.</p><div className="standings-head"><span>#</span><span>Team</span><span>P</span><span>W-D-L</span><span>Pts</span><span>FP</span></div>{standings.map(row=><div className="standing-row" key={row.user_id}><span>{row.rank}</span><strong><TeamSymbol league={league?.league_id??""} members={managers} id={row.user_id} size={20}/>{row.team_name}</strong><span>{row.played}</span><span>{row.wins}-{row.draws}-{row.losses}</span><b>{row.points}</b><span>{Number(row.fantasy_points)}</span></div>)}</section>
     </>:null}
     {!viewingPendingWeekend&&selected?<MatchupPlayerDialog player={selected} gameweek={gameweek} lastUpdated={lastUpdated} onClose={()=>setSelected(null)}/>:null}
   </PageShell>;

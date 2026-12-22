@@ -1,4 +1,5 @@
 "use client";
+import { TeamSymbol } from "@/components/team-symbol";
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -674,11 +675,13 @@ export function HomeDashboard() {
           <p className="score-context">{refreshing ? "Refreshing scores…" : matchup.status === "live" ? "Points may change until this matchup is finalized." : matchup.status === "final" ? "This result counts toward the league standings." : "Scores will appear when scoring begins."}</p>
           <div className="home-scoreboard">
             <div className="home-score-team mine">
+              <TeamSymbol league={league.league_id} members={order} id={userId} size={84}/>
               <span>{league.team_name}</span>
               {matchup.status !== "scheduled" && <strong>{myScore}</strong>}
             </div>
             <b>VS</b>
             <div className="home-score-team">
+              <TeamSymbol league={league.league_id} members={order} id={opponentId} size={84}/>
               <span>{opponent}</span>
               {matchup.status !== "scheduled" && <strong>{opponentScore}</strong>}
             </div>
@@ -945,7 +948,7 @@ export function HomeDashboard() {
                 key={row.user_id}
               >
                 <span>{row.rank}</span>
-                <strong>{row.team_name}</strong>
+                <strong><TeamSymbol league={league.league_id} members={order} id={row.user_id} size={20}/>{row.team_name}</strong>
                 <span>
                   {row.wins}-{row.draws}-{row.losses}
                 </span>

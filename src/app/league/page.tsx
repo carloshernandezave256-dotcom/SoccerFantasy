@@ -1,4 +1,5 @@
 "use client";
+import { TeamSymbol } from "@/components/team-symbol";
 
 import { LeagueRounds } from "@/components/league-rounds";
 import Link from "next/link";
@@ -653,7 +654,7 @@ export default function LeaguePage() {
                   <span className="muted-chip">{standings.length} TEAMS</span>
                 </div>
                 <div className="standings-head"><span>#</span><span>Team</span><span>P</span><span>W-D-L</span><span>Pts</span><span>FP</span></div>
-                {standings.map((row) => <div className="standing-row" key={row.user_id}><span>{row.rank}</span><strong>{row.team_name}</strong><span>{row.played}</span><span>{row.wins}-{row.draws}-{row.losses}</span><b>{row.points}</b><span>{Number(row.fantasy_points)}</span></div>)}
+                {standings.map((row) => <div className="standing-row" key={row.user_id}><span>{row.rank}</span><strong><TeamSymbol league={active.league_id} members={managers} id={row.user_id} size={20}/>{row.team_name}</strong><span>{row.played}</span><span>{row.wins}-{row.draws}-{row.losses}</span><b>{row.points}</b><span>{Number(row.fantasy_points)}</span></div>)}
                 {!standings.length ? <p className="empty-state">Standings begin after the first completed matchup.</p> : null}
               </section>
             </>
