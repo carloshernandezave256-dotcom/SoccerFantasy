@@ -1,5 +1,5 @@
 "use client";
-import { TeamSettings } from "@/components/team-symbol";
+import { TeamSymbol } from "@/components/team-symbol";
 import {DoubtfulBadge} from "./doubtful-warning";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -325,7 +325,7 @@ export function TeamManager(){
   return <PageShell leagueId={league} eyebrow={viewedManager?.team_name??leagues.find(item=>item.league_id===league)?.team_name??"MY CLUB"} title={isMine?"My Team":"Team Viewer"}>
     <div className="team-selectors">
       <label>View team<select className="league-select" value={viewedUser} onChange={event=>{setViewedUser(event.target.value);void loadRoster(league,event.target.value)}}>{managers.map(manager=><option key={manager.user_id} value={manager.user_id}>{manager.user_id===userId?"My Team":manager.team_name}</option>)}</select></label>
-      {isMine&&<TeamSettings key={league+viewedUser} league={league} members={managers} id={viewedUser} week={lineupLock?.gameweek}/>}
+      {viewedManager&&<div className="xi-team-name"><TeamSymbol league={league} members={managers} id={viewedUser} size={44}/>{viewedManager.team_name}</div>}
     </div>
 
     {loading?<section className="panel empty-state">Loading squad…</section>:roster.length===0?(showPackCards&&isMine?<section className="panel empty-state"><strong>Your pack squad is waiting.</strong><p>Open your starter bundle first. Every packed player will save to this league, and the first 18 unique cards will refresh into My Team automatically.</p><Link className="primary-button full-button" href={`/packs?league=${league}`}>Open starter bundle</Link></section>:isMine?<section className="panel empty-state"><strong>Waiting for this league&apos;s draft.</strong><p>Your players will appear here as this league drafts. No roster from another league will be shown.</p></section>:<section className="panel empty-state"><strong>{viewedManager?.team_name} has no players yet.</strong><p>{showPackCards?"Their packed players will appear here after they open a starter bundle.":"Their drafted squad will appear here as picks are made."}</p></section>):<>
