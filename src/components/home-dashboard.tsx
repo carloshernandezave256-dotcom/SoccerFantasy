@@ -157,6 +157,7 @@ export function HomeDashboard() {
     [order, setOrder] = useState<Manager[]>([]),
     [picks, setPicks] = useState<Pick[]>([]),
     [matchup, setMatchup] = useState<Matchup | null>(null),
+    [pendingWeeks, setPendingWeeks] = useState<number[]>([]),
     [pendingWeekend, setPendingWeekend] = useState<ReturnType<typeof pendingWeekendForLeague>>(null),
     [playerPulse, setPlayerPulse] = useState<PlayerPulse[]>([]),
     [statsPlayer, setStatsPlayer] = useState<PlayerPulse | null>(null),
@@ -296,6 +297,11 @@ export function HomeDashboard() {
     setWindowState(transactionWindow);
     const visibleMatchups=matchupsWhileSkipIsPending(active.league_id,matches,transactionWindow?.gameweek??0);
     setPendingWeekend(pendingWeekendForLeague(active.league_id, visibleMatchups, transactionWindow?.gameweek ?? 0));
+    // Use actual earlier pairings: the previous fantasy week may not be current - 1.
+    setPendingWeeks([...new Set(visibleMatchups
+      .filter(row => row.gameweek < (transactionWindow?.gameweek ?? 0)
+        && row.status !== "final" && !isConfirmedSkippedWeek(active.league_id, row.gameweek))
+      .map(row => row.gameweek))].sort((a, b) => b - a));
     setStandings((s.data ?? []) as Standing[]);
     setPlayerPulse(pulse);
     setHeadlineFixtures((fixtureResult.data ?? []) as RealFixture[]);
@@ -562,6 +568,13 @@ export function HomeDashboard() {
             </Link>
           ) : null}
           {pendingWeekend && windowState && league && isConfirmedSkippedWeek(league.league_id,windowState.gameweek) ? <p className="home-week-context">Gameweek {pendingWeekend.week}<span aria-hidden="true"> · </span>Scoring pending</p> : windowState ? <p className="home-week-context">Gameweek {windowState.gameweek}<span aria-hidden="true"> · </span>{windowState.phase === "waivers" ? "Waivers open" : windowState.phase === "free_agency" ? "Free agency" : windowState.phase === "locked" ? "Rosters locked" : windowState.phase.replaceAll("_", " ")}</p> : null}
+          {league && windowState && pendingWeeks.map(week => (
+            <p className="home-week-context" key={week}>
+              <Link href={`/matchup?league=${league.league_id}&week=${week}`}>
+                Week {week} · Results pending <span aria-hidden="true">→</span>
+              </Link>
+            </p>
+          ))}
         </div>
         <AccountMenu />
       </header>
