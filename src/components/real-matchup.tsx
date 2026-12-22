@@ -82,7 +82,7 @@ function fixtureLabel(fixture:PlayerFixture|null,club:string){
 
 function MatchupPlayerDialog({player,gameweek,lastUpdated,onClose}:{player:Player;gameweek:number;lastUpdated:Date|null;onClose:()=>void}){
   const[history,setHistory]=useState<HistoryRow[]>([]),[historyLoading,setHistoryLoading]=useState(true);
-  useEffect(()=>{let active=true;setHistoryLoading(true);void supabase.rpc("player_season_history",{p_player_id:player.id}).then(({data})=>{if(active){setHistory((data??[]) as HistoryRow[]);setHistoryLoading(false)}});return()=>{active=false}},[player.id]);
+  useEffect(()=>{let active=true;setHistoryLoading(true);void supabase.rpc("player_form_history",{p_player_id:player.id}).then(({data})=>{if(active){setHistory((data??[]) as HistoryRow[]);setHistoryLoading(false)}});return()=>{active=false}},[player.id]);
   const started=player.dataStatus!=="upcoming";
   const fixture=player.fixture;
   const returnDate=player.expected_return;

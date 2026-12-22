@@ -3,7 +3,7 @@ export const preview = process.env.NEXT_PUBLIC_XI_REVIEW === "1";
 const reads = new Set([
   "my_leagues","my_legal_disclosure_status","my_beta_access_status","my_profile",
   "draft_order","draft_lobby_status","league_calendar_competition","league_settings",
-  "league_standings","lineup_lock_state","lineup_player_lock_state","player_season_history",
+  "league_standings","lineup_lock_state","lineup_player_lock_state","player_season_history","player_form_history",
   "player_season_totals","transaction_window","unread_trade_count","waiver_priority",
 ]);
 export function mayRead(url:URL, method:string) {
