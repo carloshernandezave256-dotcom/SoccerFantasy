@@ -38,6 +38,8 @@ export default function WaiversPage() {
   const [watchlist,setWatchlist]=useState<Set<number>>(new Set());
   const [userId, setUserId] = useState("");
   const [query, setQuery] = useState("");
+  const [onlyPlaying,setOnlyPlaying]=useState(false);
+  const [replaceId,setReplaceId]=useState("");
   const [position, setPosition] = useState("ALL");
   const [competition,setCompetition]=useState("ALL");
   const [selected, setSelected] = useState<Player | null>(null);
@@ -47,7 +49,7 @@ export default function WaiversPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<"market" | "claims">("market");
-  const [marketFilter, setMarketFilter] = useState<"ALL" | "AVAILABLE" | "WATCHLIST">("ALL");
+  const [marketFilter, setMarketFilter] = useState<"ALL" | "AVAILABLE" | "WATCHLIST" | "MINE">("ALL");
   const [sort, setSort] = useState<"RANK" | "POINTS">("RANK");
   const [visibleCount,setVisibleCount]=useState(40);
   const [statsPlayer, setStatsPlayer] = useState<Player | null>(null);
@@ -164,13 +166,13 @@ export default function WaiversPage() {
   const marketPlayers = useMemo(() => players.filter((player) => {
     const search = query.trim().toLowerCase();
     const isOwned = ownedIds.has(player.id);
-    return (marketFilter === "ALL" || (marketFilter === "AVAILABLE" && !isOwned) || (marketFilter === "WATCHLIST" && watchlist.has(player.id))) && (position === "ALL" || player.position === position) && (competition==="ALL"||player.competition===competition) && (!search || `${player.full_name} ${player.club} ${player.competition}`.toLowerCase().includes(search));
-  }).sort((a, b) => sort === "POINTS" ? (totalsByPlayer.get(b.id)?.points ?? 0) - (totalsByPlayer.get(a.id)?.points ?? 0) || (a.draft_rank ?? 9999) - (b.draft_rank ?? 9999) : (a.draft_rank ?? 9999) - (b.draft_rank ?? 9999)), [players, ownedIds, watchlist, query, position, competition, marketFilter, sort, totalsByPlayer]);
+    return (!onlyPlaying||!!fixtureForClub(weekFixtures,player.club)) && ((marketFilter==="MINE" && roster.some(p=>p.id===player.id)) || marketFilter === "ALL" || (marketFilter === "AVAILABLE" && !isOwned) || (marketFilter === "WATCHLIST" && watchlist.has(player.id))) && (position === "ALL" || player.position === position) && (competition==="ALL"||player.competition===competition) && (!search || `${player.full_name} ${player.club} ${player.competition}`.toLowerCase().includes(search));
+  }).sort((a, b) => sort === "POINTS" ? (totalsByPlayer.get(b.id)?.points ?? 0) - (totalsByPlayer.get(a.id)?.points ?? 0) || (a.draft_rank ?? 9999) - (b.draft_rank ?? 9999) : (a.draft_rank ?? 9999) - (b.draft_rank ?? 9999)), [players, ownedIds, watchlist, query, position, competition, marketFilter, sort, totalsByPlayer,weekFixtures,onlyPlaying,roster]);
   const myClaims=useMemo(()=>claims.filter(claim=>claim.user_id===userId),[claims,userId]);
   const pendingClaims=useMemo(()=>myClaims.filter(claim=>claim.status==="pending").sort((a,b)=>a.claim_rank-b.claim_rank),[myClaims]);
   const processedClaims=useMemo(()=>myClaims.filter(claim=>claim.status!=="pending").sort((a,b)=>new Date(b.processed_at??b.created_at).getTime()-new Date(a.processed_at??a.created_at).getTime()),[myClaims]);
 
-  useEffect(()=>{setVisibleCount(40)},[query,position,competition,marketFilter,sort]);
+  useEffect(()=>{setVisibleCount(40)},[query,position,competition,marketFilter,sort,onlyPlaying]);
 
   async function toggleWatchlist(playerId:number){
     if(!league||!userId)return;
@@ -192,7 +194,7 @@ export default function WaiversPage() {
     const rpc=isAuction?"submit_contract_offer":windowState?.phase==="free_agency"?"pickup_free_agent":"submit_waiver_claim";
     const params=isAuction?{p_league_id:league.league_id,p_add_player_id:selected.id,p_release_player_id:Number(dropId),p_amount:amount}:{p_league_id:league.league_id,p_add_player_id:selected.id,p_drop_player_id:Number(dropId)};
     const { error } = await supabase.rpc(rpc, params);
-    if (error) setMessage(error.message); else { setMessage(isAuction?`Blind contract offer submitted for ${selected.full_name}.`:(windowState?.phase==="free_agency"?`${selected.full_name} was added to your roster.`:`Claim submitted for ${selected.full_name}.`)); setSelected(null); setDropId("");setOfferAmount(""); await loadLeague(league, userId); }
+    if (error) setMessage(error.message); else { setMessage(isAuction?`Blind contract offer submitted for ${selected.full_name}.`:(windowState?.phase==="free_agency"?`${selected.full_name} was added to your roster.`:`Claim submitted for ${selected.full_name}.`)); setSelected(null); setDropId("");setReplaceId("");setOfferAmount(""); await loadLeague(league, userId); }
     setBusy(false);
   }
 
@@ -217,17 +219,19 @@ export default function WaiversPage() {
   }
 
   return <PageShell eyebrow={isAuction?"AUCTION CONTRACTS":"ROSTER MOVES"} title={isAuction?"Contract market":"Player market"}>
-    <nav className="player-market-tabs two-tabs" aria-label="Player market sections"><button className={tab === "market" ? "active" : ""} onClick={() => { setTab("market"); window.history.replaceState({}, "", `${window.location.pathname}${window.location.search}#market`); }}>{isAuction?"Available players":"Player market"}</button><button className={tab === "claims" ? "active" : ""} onClick={() => { setTab("claims"); window.history.replaceState({}, "", `${window.location.pathname}${window.location.search}#claims`); }}>{isAuction?"My offers":"My claims"}</button></nav>
+    <nav className="player-market-tabs two-tabs" aria-label="Player market sections"><button className={tab === "market" ? "active" : ""} onClick={() => { setTab("market"); window.history.replaceState({}, "", `${window.location.pathname}${window.location.search}#market`); }}>{isAuction?"Available players":"Player market"}</button><button className={tab === "claims" ? "active" : ""} onClick={() => { setTab("claims"); window.history.replaceState({}, "", `${window.location.pathname}${window.location.search}#claims`); }}>{isAuction?"My offers":"My claims"}{!isAuction&&pendingClaims.length>0?` · ${pendingClaims.length}`:""}</button>{league&&!isAuction&&<Link href={`/trades?league=${league.league_id}`}>Trades</Link>}</nav>
     {!userId && !loading ? <section className="panel empty-feature"><span>↻</span><h2>Sign in to manage waivers</h2><p>Your claims, roster, and waiver priority are private to your league.</p><Link className="primary-button" href="/login?next=/waivers">Log in</Link></section> : !league && !loading ? <section className="panel empty-feature"><span>＋</span><h2>Join a league first</h2><p>Waivers open for managers after a league draft is complete.</p><Link className="primary-button" href="/league">Open leagues</Link></section> : <>
       <section className="waiver-summary"><div><small>{isAuction?"CONTRACT BUDGET":"YOUR PRIORITY"}</small><strong>{isAuction?`$${Math.round(contractBudget/1000000)}M`:`#${priority.find((item) => item.user_id === userId)?.rank ?? "—"}`}</strong></div><div><small>YOUR ROSTER</small><strong>{roster.length}/18</strong></div><div><small>{windowState?`GW ${windowState.gameweek} · ${isAuction&&windowState.phase==="waivers"?"blind window":windowState.phase.replace("_"," ")}`:"SCHEDULE"}</small><strong>{windowState?.phase==="locked"?"LOCKED":isAuction?contractOffers.filter(offer=>offer.status==="pending").length:claims.filter((claim) => claim.user_id === userId && claim.status === "pending").length}</strong></div></section>
       {windowState?<p className="panel waiver-message">{isAuction?(windowState.phase==="waivers"?`Contract offers stay private until ${new Date(windowState.waiver_process_at).toLocaleString()}. Highest offer wins; ties use rolling priority.`:windowState.phase==="free_agency"?`This contract window has been executed. Available players return in the next Blind Contract Window.`:`Contracts locked at ${new Date(windowState.roster_lock_at).toLocaleString()}. Set your lineup.`):(windowState.phase==="waivers"?`Rank claims before ${new Date(windowState.waiver_process_at).toLocaleString()}.`:windowState.phase==="free_agency"?`Free-agent pickups are immediate until ${new Date(windowState.roster_lock_at).toLocaleString()}.`:`Rosters locked at ${new Date(windowState.roster_lock_at).toLocaleString()}. Set your lineup.`)}</p>:<p className="panel waiver-message">The commissioner must schedule the next gameweek before transactions open.</p>}
       {message ? <p className="panel waiver-message">{message}</p> : null}
       {tab === "market" ? <section className="panel market-panel">
         <div className="section-row market-heading"><div><p className="eyebrow">SCOUTING HUB</p><h2>{isAuction?"Available players":"Player market"}</h2><small>Showing {Math.min(marketPlayers.length,visibleCount)} of {marketPlayers.length} players</small></div><label className="market-sort">Sort<select value={sort} onChange={(event) => setSort(event.target.value as "RANK" | "POINTS")}><option value="RANK">Player rank</option><option value="POINTS">Fantasy points</option></select></label></div>
-        <div className="market-status-filter">{(["ALL", "AVAILABLE", "WATCHLIST"] as const).map((item) => <button key={item} className={marketFilter === item ? "active" : ""} onClick={() => setMarketFilter(item)}>{item}</button>)}</div>
+        <div className="market-status-filter">{(["ALL", "AVAILABLE", "WATCHLIST","MINE"] as const).map((item) => <button key={item} className={marketFilter === item ? "active" : ""} onClick={() => setMarketFilter(item)}>{item==="MINE"?"My roster":item}</button>)}</div>
+        {replaceId&&<div className="xi-replace">Replacing {roster.find(p=>String(p.id)===replaceId)?.full_name}<button onClick={()=>setReplaceId("")}>Clear</button></div>}
         <div className="search-box"><span>⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search player, club, or league" /></div>
         <label className="market-competition-filter"><span>Competition</span><select value={competition} onChange={event=>setCompetition(event.target.value)}><option value="ALL">All competitions</option>{competitions.map(item=><option key={item} value={item}>{item}</option>)}</select></label>
         <div className="filter-row">{["ALL", "GK", "DEF", "MID", "FWD"].map((item) => <button key={item} className={position === item ? "active" : ""} onClick={() => setPosition(item)}>{item}</button>)}</div>
+        <label className="xi-check"><input type="checkbox" checked={onlyPlaying} onChange={e=>setOnlyPlaying(e.target.checked)}/>Has a fixture this gameweek</label>
         <div className="market-results" aria-live="polite">
           {marketPlayers.slice(0,visibleCount).map(player=>{
             const owner=ownerByPlayer.get(player.id);
@@ -237,7 +241,7 @@ export default function WaiversPage() {
             const watching=watchlist.has(player.id);
             const currentLabel=current?.status==="live"?"LIVE":current?.status==="final"?"FINAL":current?"UPCOMING":"NO WEEK DATA";
             const doubtful=hasDoubtfulWarning({injured:Boolean(player.injured),doubtful_until:player.doubtful_until??null});
-            return <article className={`market-player-card ${owner?"owned":"available"} ${player.injured?"unavailable":doubtful?"doubtful":""}`} key={player.id} role="button" tabIndex={0} onClick={()=>setStatsPlayer(player)} onKeyDown={event=>{if(event.key==="Enter"||event.key===" ")setStatsPlayer(player)}}>
+            return <article className={`market-player-card ${owner?"owned":"available"} ${player.injured?"unavailable":doubtful?"doubtful":""}`} key={player.id} role="button" tabIndex={0} onClick={()=>setStatsPlayer(player)} onKeyDown={event=>{if(event.target===event.currentTarget&&(event.key==="Enter"||event.key===" "))setStatsPlayer(player)}}>
               <div className="market-player-primary">
                 <PlayerHeadshot name={player.full_name} position={player.position} photoUrl={player.photo_url}/>
                 <div><span className={`position ${player.position.toLowerCase()}`}>{player.position}</span><strong>{player.full_name}</strong><small>{player.club} · {player.competition}</small>{fixture?<span className="market-player-fixture"><b>{fixtureVenue(fixture,player.club)==="Home"?"vs":"@"} {fixtureOpponent(fixture,player.club)}</b> · {new Date(fixture.kickoff).toLocaleString([], {weekday:"short",hour:"numeric",minute:"2-digit"})}</span>:<span className="market-player-fixture pending">This week&apos;s fixture unavailable</span>}</div>
@@ -250,7 +254,7 @@ export default function WaiversPage() {
               </div>
               <div className="market-player-footer">
                 <span className={player.injured?"market-injury":doubtful?"market-doubtful":owner?"market-owned":"market-available"}>{player.injured?(player.injury_type??"Unavailable"):doubtful?"Doubtful":owner?`${isAuction?"Signed by":"Owned by"} ${owner}`:"Available"}</span>
-                {owner?<span className="owned-chip">{isAuction?"SIGNED":"OWNED"}</span>:<button className="claim-button" disabled={!windowState||windowState.phase==="locked"||(isAuction&&windowState.phase!=="waivers")} onClick={event=>{event.stopPropagation();setSelected(player);setDropId("");setOfferAmount("")}}>{isAuction?windowState?.phase==="waivers"?"MAKE OFFER":"WINDOW CLOSED":windowState?.phase==="free_agency"?"ADD NOW":"CLAIM PLAYER"}</button>}
+                {owner?(roster.some(p=>p.id===player.id)?<button className="claim-button" onClick={event=>{event.stopPropagation();setReplaceId(String(player.id));setQuery("");setCompetition("ALL");setPosition(player.position);setMarketFilter("AVAILABLE");document.querySelector(".market-panel")?.scrollIntoView()}}>Replace</button>:isAuction||!league?<span className="owned-chip">SIGNED</span>:<Link className="xi-trade" onClick={e=>e.stopPropagation()} href={`/trades?league=${league.league_id}&player=${player.id}`}>Trade</Link>):<button className="claim-button" disabled={!windowState||windowState.phase==="locked"||(isAuction&&windowState.phase!=="waivers")} onClick={event=>{event.stopPropagation();setSelected(player);setDropId(replaceId);setOfferAmount("")}}>{isAuction?windowState?.phase==="waivers"?"MAKE OFFER":"WINDOW CLOSED":windowState?.phase==="free_agency"?"ADD NOW":"CLAIM PLAYER"}</button>}
               </div>
             </article>;
           })}

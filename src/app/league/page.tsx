@@ -1,5 +1,6 @@
 "use client";
 
+import { LeagueRounds } from "@/components/league-rounds";
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { PageShell } from "@/components/page-shell";
@@ -145,7 +146,7 @@ export default function LeaguePage() {
   const [draft, setDraft] = useState<Draft>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [settingsBusy, setSettingsBusy] = useState(false);
-  const [leagueView, setLeagueView] = useState<"data" | "settings">("data");
+  const [leagueView, setLeagueView] = useState<"data" | "settings" | "schedule" | "results">("data");
   const [transactionWindow, setTransactionWindow] =
     useState<TransactionWindow | null>(null);
   const [scheduleFixture, setScheduleFixture] =
@@ -597,16 +598,20 @@ export default function LeaguePage() {
               className={leagueView === "data" ? "active" : ""}
               onClick={() => setLeagueView("data")}
             >
-              Standings & Stats
+              Table
             </button>
+            <button className={leagueView==="schedule"?"active":""} onClick={()=>setLeagueView("schedule")}>Schedule</button>
+            <Link href={`/trades?league=${active.league_id}`}>Trades</Link>
+            <button className={leagueView==="results"?"active":""} onClick={()=>setLeagueView("results")}>Results</button>
             <button
               className={leagueView === "settings" ? "active" : ""}
               onClick={() => setLeagueView("settings")}
             >
-              League Settings
+              Settings
             </button>
           </section>
-          {leagueView === "data" ? (
+          {leagueView==="schedule"||leagueView==="results"?
+            <LeagueRounds key={active.league_id} leagueId={active.league_id} week={transactionWindow?.gameweek} managers={managers} activity={leagueView==="results"}/> : leagueView === "data" ? (
             <>
               <section className="panel league-stats-card">
                 <div className="section-row">

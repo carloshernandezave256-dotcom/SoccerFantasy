@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AccountMenu } from "./account-menu";
 import { BottomNav } from "./bottom-nav";
+import { PlayerHeadshot } from "./player-headshot";
 import { PlayerStatsDialog } from "./player-stats-dialog";
 import { resolveActiveLeague } from "@/lib/active-league";
 import { pendingWeekendForLeague } from "@/lib/pending-weekend-results";
@@ -52,7 +53,7 @@ type Standing = {
   losses: number;
   points: number;
 };
-type WindowState = { gameweek: number; phase: string };
+type WindowState = { gameweek: number; phase: string; waiver_process_at:string };
 type ScoreRow = {
   player_id: number;
   points: number;
@@ -164,6 +165,7 @@ export function HomeDashboard() {
     [headlineFixtures, setHeadlineFixtures] = useState<RealFixture[]>([]),
     [standings, setStandings] = useState<Standing[]>([]),
     [windowState, setWindowState] = useState<WindowState | null>(null);
+  const [claimCount,setClaimCount]=useState<number|null>(null);
   const [lineupCount, setLineupCount] = useState(0),
     [hasCaptain, setHasCaptain] = useState(false),
     [rosterCount, setRosterCount] = useState(0),
@@ -207,7 +209,7 @@ export function HomeDashboard() {
     const today = new Date(),
       dayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate()),
       dayEnd = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
-    const [d, o, p, t, l, c, w, s, m, scoreResult, fixtureResult] =
+    const [d, o, p, t, l, c, w, s, m, scoreResult, fixtureResult, claimResult] =
       await Promise.all([
         supabase
           .from("drafts")
@@ -253,7 +255,9 @@ export function HomeDashboard() {
           .gte("kickoff", dayStart.toISOString())
           .lt("kickoff", dayEnd.toISOString())
           .order("kickoff", { ascending: true }),
+        active.game_format==="draft" ? supabase.from("waiver_claims").select("id",{count:"exact",head:true}).eq("league_id",active.league_id).eq("user_id",user.id).eq("status","pending") : Promise.resolve({count:null}),
       ]);
+    setClaimCount(claimResult.count);
     const pickData = (p.data ?? []) as unknown as Pick[],
       lineup = (l.data ?? []) as { is_starter: boolean; is_captain: boolean }[],
       matches = (m.data ?? []) as Matchup[],
@@ -551,7 +555,7 @@ export function HomeDashboard() {
     <main className="app-shell home-dashboard">
       <header className="topbar home-topbar">
         <div>
-          <p className="eyebrow">MY FANTASY XI</p>
+          <p className="xi-wordmark">MY FANTASY <i>XI</i></p>
           <h1>{loading ? "Loading dashboard…" : `Welcome, ${name}`}</h1>
           {league ? (
             <Link
@@ -655,7 +659,7 @@ export function HomeDashboard() {
         </section>
       ) : null}
       {league && matchup && draftReady ? (
-        <section className="panel home-matchup-card">
+        <section className="panel home-matchup-card xi-duel">
           <div className="section-row">
             <div>
               <p className="eyebrow">GAMEWEEK {matchup.gameweek}</p>
@@ -671,19 +675,19 @@ export function HomeDashboard() {
           <div className="home-scoreboard">
             <div className="home-score-team mine">
               <span>{league.team_name}</span>
-              <strong>{myScore}</strong>
+              {matchup.status !== "scheduled" && <strong>{myScore}</strong>}
             </div>
             <b>VS</b>
             <div className="home-score-team">
               <span>{opponent}</span>
-              <strong>{opponentScore}</strong>
+              {matchup.status !== "scheduled" && <strong>{opponentScore}</strong>}
             </div>
           </div>
           <Link
             className="home-card-link"
             href={`/matchup?league=${league.league_id}`}
           >
-            View matchup and player scores <span>→</span>
+            View matchup <span>→</span>
           </Link>
           <div className="home-season-strip home-season-strip-embedded">
             <div>
@@ -731,11 +735,14 @@ export function HomeDashboard() {
       ) : null}
       {league ? (
         <>
+          {league.game_format==="draft" && windowState?.phase==="waivers" && <Link className="xi-ticket" href={`/waivers?league=${league.league_id}#claims`}>
+            <span aria-hidden="true">⇄</span><div><b>Waivers{claimCount!==null ? ` · ${claimCount} pending` : ""}</b>
+            <small>{windowState.waiver_process_at && new Date(windowState.waiver_process_at).toLocaleString([], {weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZoneName:"short"})}</small></div><b>›</b>
+          </Link>}
           <section className="home-section">
             <div className="section-row">
               <div>
-                <p className="eyebrow">MANAGE</p>
-                <h2>League actions</h2>
+                <h2 className="xi-actions-title">Quick links</h2>
               </div>
             </div>
             <div className="home-action-grid">
@@ -862,7 +869,7 @@ export function HomeDashboard() {
             <div className="section-row">
               <div>
                 <p className="eyebrow">PLAYER NEWS</p>
-                <h2>Fantasy pulse</h2>
+                <h2 className="xi-pulse">Fantasy Pulse</h2>
               </div>
               <span className="muted-chip">
                 GW {playerPulse[0]?.gameweek ?? "—"}
@@ -884,6 +891,7 @@ export function HomeDashboard() {
                   }}
                 >
                   <span>{index + 1}</span>
+                  <PlayerHeadshot name={player.name} position={player.position} photoUrl={player.photo_url}/>
                   <div>
                     <strong>{player.name}</strong>
                     <small>{player.club} · {player.competition}</small>

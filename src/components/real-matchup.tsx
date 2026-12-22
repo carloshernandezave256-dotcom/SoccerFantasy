@@ -3,6 +3,7 @@ import {DoubtfulNotice} from "./doubtful-warning";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PageShell } from "./page-shell";
+import { preview } from "@/lib/preview-policy";
 import { supabase } from "@/lib/supabase";
 import { type LedgerEntry } from "@/lib/scoring";
 import { returnEstimateLabel } from "@/lib/return-estimate";
@@ -109,6 +110,7 @@ function MatchupPlayerDialog({player,gameweek,lastUpdated,onClose}:{player:Playe
 }
 
 export function RealMatchup(){
+  const [listView,setListView]=useState(false);
   const[league,setLeague]=useState<League|null>(null);
   const[userId,setUserId]=useState<string|null>(null);
   const[managers,setManagers]=useState<Manager[]>([]);
@@ -149,7 +151,7 @@ export function RealMatchup(){
         return;
       }
     }
-    const{error:scheduleError}=await supabase.rpc("ensure_league_schedule",{p_league_id:active.league_id});
+    const{error:scheduleError}=preview?{error:null}:await supabase.rpc("ensure_league_schedule",{p_league_id:active.league_id});
     if(scheduleError){setMessage(scheduleError.message);setLoading(false);return}
     const[orderResult,matchupResult,scoreWeekResult,windowResult]=await Promise.all([
       supabase.rpc("draft_order",{p_league_id:active.league_id}),
@@ -163,6 +165,7 @@ export function RealMatchup(){
     const firstScheduledWeek=Math.min(...loadedMatchups.map(matchup=>matchup.gameweek));
     const currentWeek=windowWeek||scoredWeek||(Number.isFinite(firstScheduledWeek)?firstScheduledWeek:1);
     const requestedWeek=Number(query.get("week"));
+    setSelectedMatchupId(query.get("match"));
     const visibleMatchups=matchupsWhileSkipIsPending(active.league_id,loadedMatchups,currentWeek);
     const pending=pendingWeekendForLeague(active.league_id,visibleMatchups,currentWeek);
     setActiveWeek(currentWeek);
@@ -434,7 +437,19 @@ export function RealMatchup(){
           <p className="score-freshness" aria-live="polite">{refreshing?"Synchronizing latest stored data…":featured.status==="final"?`${freshness} · finalized result`:freshness}</p>
         </>}
       </section>
-      <section className="panel matchup-pitch-card"><div className="lineup-pitch shared-matchup-pitch"><span className="pitch-markings" aria-hidden="true"/>{teams[0]?<div className="pitch-half home-half">{homePitchRows.map(position=>{const players=teams[0].players.filter(player=>player.position===position);return <div className={`pitch-row ${position.toLowerCase()}`} key={`home-${position}`} style={{gridTemplateColumns:`repeat(${Math.max(players.length,1)}, minmax(0, 1fr))`}}>{players.map(player=><PitchPlayer player={player} onSelect={setSelected} key={player.id}/>)}</div>})}</div>:null}{teams[1]?<div className="pitch-half away-half">{awayPitchRows.map(position=>{const players=teams[1].players.filter(player=>player.position===position);return <div className={`pitch-row ${position.toLowerCase()}`} key={`away-${position}`} style={{gridTemplateColumns:`repeat(${Math.max(players.length,1)}, minmax(0, 1fr))`}}>{players.map(player=><PitchPlayer player={player} onSelect={setSelected} key={player.id}/>)}</div>})}</div>:null}</div>{teams.some(team=>team.players.length===0)?<p className="empty-state">A starting XI has not been saved for this matchup yet.</p>:null}</section>
+      <section className="panel matchup-pitch-card">
+        <div className="section-row xi-pitch-head"><h2>Starting XI</h2><div className="xi-toggle">
+          <button aria-pressed={!listView} onClick={()=>setListView(false)}>Pitch</button>
+          <button aria-pressed={listView} onClick={()=>setListView(true)}>List</button>
+        </div></div>
+        <div className="xi-names">{teams.map((t,i)=><b key={i}>{t.name}</b>)}</div>
+        {listView ? <div className="xi-pairs">{homePitchRows.map(pos=>{
+          const [left=[],right=[]]=teams.map(t=>t.players.filter(p=>p.position===pos));
+          return Array.from({length:Math.max(left.length,right.length)},(_,i)=><div key={pos+i}>
+            <div>{left[i]&&<PitchPlayer player={left[i]} onSelect={setSelected}/>}</div><small>{pos}</small>
+            <div>{right[i]&&<PitchPlayer player={right[i]} onSelect={setSelected}/>}</div>
+          </div>)
+        })}</div> : <div className="lineup-pitch shared-matchup-pitch"><span className="pitch-markings" aria-hidden="true"/>{teams[0]?<div className="pitch-half home-half">{homePitchRows.map(position=>{const players=teams[0].players.filter(player=>player.position===position);return <div className={`pitch-row ${position.toLowerCase()}`} key={`home-${position}`} style={{gridTemplateColumns:`repeat(${Math.max(players.length,1)}, minmax(0, 1fr))`}}>{players.map(player=><PitchPlayer player={player} onSelect={setSelected} key={player.id}/>)}</div>})}</div>:null}{teams[1]?<div className="pitch-half away-half">{awayPitchRows.map(position=>{const players=teams[1].players.filter(player=>player.position===position);return <div className={`pitch-row ${position.toLowerCase()}`} key={`away-${position}`} style={{gridTemplateColumns:`repeat(${Math.max(players.length,1)}, minmax(0, 1fr))`}}>{players.map(player=><PitchPlayer player={player} onSelect={setSelected} key={player.id}/>)}</div>})}</div>:null}</div>}{teams.some(team=>team.players.length===0)?<p className="empty-state">A starting XI has not been saved for this matchup yet.</p>:null}</section>
       <section className="panel matchup-bench-card"><div className="section-row"><div><p className="eyebrow">SQUAD DEPTH</p><h2>Bench performance</h2><small className="lineup-state">Points shown here are not included in the matchup total.</small></div><span className="muted-chip">BENCH</span></div><div className="bench-matchup-grid">{teams.map(team=><article className="team-bench" key={team.userId}><header><strong>{team.name}</strong><span>{team.bench.reduce((total,player)=>total+player.score,0)} bench pts</span></header><div className="bench-player-list">{team.bench.length?team.bench.map(player=><BenchPlayer player={player} onSelect={setSelected} key={player.id}/>):<p className="empty-state">No bench has been saved for this lineup.</p>}</div></article>)}</div></section>
       <section className="panel fixture-list"><div className="section-row"><div><h2>Gameweek {gameweek} fixtures</h2><small className="lineup-state">Open any matchup to view both Starting XIs, benches and scoring cards.</small></div><span className="muted-chip">{weekFixtures.length}</span></div>{weekFixtures.map(matchup=><button className={`fixture-row fixture-button${featured.id===matchup.id?" active":""}`} key={matchup.id} onClick={()=>{if(featured.id===matchup.id)return;setTeams([]);setSelectedMatchupId(matchup.id);setSelected(null);window.scrollTo({top:0,behavior:"smooth"})}} aria-label={`Open ${managers.find(manager=>manager.user_id===matchup.home_user_id)?.team_name??"home team"} versus ${managers.find(manager=>manager.user_id===matchup.away_user_id)?.team_name??"away team"}`} aria-current={featured.id===matchup.id?"true":undefined}><span>{managers.find(manager=>manager.user_id===matchup.home_user_id)?.team_name}</span><b>{matchup.status==="scheduled"?"VS":`${Number(matchup.home_score)}–${Number(matchup.away_score)}`}</b><span>{managers.find(manager=>manager.user_id===matchup.away_user_id)?.team_name}</span><i aria-hidden="true">›</i></button>)}</section>
       <section className="panel standings-result"><div className="section-row"><h2>League table</h2><span className="muted-chip">FINALIZED RESULTS</span></div><p className="score-context">Records and league points include finalized matchups only.</p><div className="standings-head"><span>#</span><span>Team</span><span>P</span><span>W-D-L</span><span>Pts</span><span>FP</span></div>{standings.map(row=><div className="standing-row" key={row.user_id}><span>{row.rank}</span><strong>{row.team_name}</strong><span>{row.played}</span><span>{row.wins}-{row.draws}-{row.losses}</span><b>{row.points}</b><span>{Number(row.fantasy_points)}</span></div>)}</section>
