@@ -1,0 +1,134 @@
+/* Matchday: shared visual system. Light mode retains the original adaptive tokens. */
+html[data-theme=dark],:root:not([data-theme]){
+ --bg:#080f0e;--surface:#121d1b;--surface2:#192824;--surface3:#233630;
+ --line:#263632;--line-strong:#384e47;--text:#f5f8f6;--muted:#adbfba;--lime:#c1fa53;--bg-glow:#16332968;
+}
+:root{--radius-card:22px;--radius-control:13px;--rival:#c4acff}
+html[data-theme=light]{--rival:#7044ad}
+body{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;background:radial-gradient(ellipse 75% 540px at 30% 0,var(--bg-glow),transparent),var(--bg)}
+.xi-review{text-align:center;font-size:12px;font-weight:750;padding:9px;background:#243228;color:#d5ff92;position:relative;z-index:2}
+.app-shell :is(h1,h2,h3){letter-spacing:-.043em;line-height:1.13}
+.app-shell :is(.topbar,.sub-header) h1{font-size:clamp(28px,5vw,42px);overflow-wrap:anywhere}
+.app-shell .panel,.app-shell .formation-card,.home-player-news{border:1px solid var(--line);border-radius:21px;background:var(--surface);box-shadow:inset 0 1px #ffffff04}
+.app-shell .eyebrow{font-size:11px;letter-spacing:.1em;color:var(--muted)}
+.app-shell .primary-button,.app-shell .claim-button,.auth-panel .primary-button{background:var(--lime);color:var(--button-text);border-radius:13px}
+.app-shell :is(button,a){-webkit-tap-highlight-color:transparent}
+.app-shell :is(a,button):focus-visible{outline:2px solid var(--lime);outline-offset:2px}
+.xi-wordmark,.bottom-nav .nav-brand,.auth-brand{display:flex;align-items:center;font-weight:950;font-style:italic;letter-spacing:-.045em;gap:5px}
+.xi-wordmark{margin:0 0 15px;font-size:17px}.xi-wordmark i{color:var(--lime)}
+.xi-wordmark:before,.bottom-nav .nav-brand:before,.auth-brand:before{content:"";width:35px;height:37px;flex:none;background:url(/xi-mark.png) center/contain no-repeat;margin-right:4px}
+.app-shell .bottom-nav .nav-brand span,.auth-brand>span:first-child{display:none}
+.app-shell .bottom-nav .nav-items>a{border-radius:24px;text-decoration:none;display:flex;align-items:center;justify-content:center;gap:5px;color:var(--muted)}
+.app-shell .bottom-nav .nav-items>a.active,.app-shell .bottom-nav .nav-items>a:hover{background:color-mix(in srgb,var(--lime) 10%,transparent);color:var(--lime)}
+@media(max-width:759px){
+ .app-shell:has(>.bottom-nav){width:min(100%,640px);padding:19px 14px calc(124px + env(safe-area-inset-bottom))}
+ .app-shell .bottom-nav{inset:auto auto max(10px,env(safe-area-inset-bottom)) 50%;transform:translateX(-50%);width:min(96%,490px);border-radius:31px;padding:6px;border:1px solid var(--line-strong);background:color-mix(in srgb,var(--surface2) 96%,transparent);box-shadow:0 6px 28px #0004;backdrop-filter:blur(16px)}
+ .app-shell .bottom-nav .nav-items>a{min-height:53px;flex-direction:column;padding:5px 0}
+ .app-shell .bottom-nav .nav-items>a b{font-size:clamp(10px,2.9vw,13px);letter-spacing:-.015em}
+ .draft-chat:not(.open){bottom:calc(88px + env(safe-area-inset-bottom))}
+}
+@media(min-width:760px){
+ .app-shell:has(>.bottom-nav){width:min(100%,1020px);margin:auto;padding:100px 24px 100px}
+ .app-shell.home-dashboard:has(>.bottom-nav){width:min(100%,1168px);max-width:none}
+ .app-shell .bottom-nav{display:flex;position:fixed;inset:0 0 auto;width:100%;height:76px;min-height:0;align-items:center;justify-content:center;gap:clamp(20px,7vw,115px);padding:8px 20px;transform:none;border:0;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--bg) 96%,transparent);backdrop-filter:blur(18px)}
+ .app-shell .bottom-nav .nav-brand{display:flex;margin:0}.app-shell .bottom-nav .nav-brand strong{display:block;font-size:18px;white-space:nowrap}
+ .app-shell .bottom-nav .nav-footer{display:none}.app-shell .bottom-nav .nav-items{display:flex;gap:6px;width:auto}
+ .app-shell .bottom-nav .nav-items>a{flex-direction:row;padding:10px clamp(10px,1.45vw,22px);gap:8px;min-height:46px}
+ .app-shell .bottom-nav .nav-items>a b{font-size:14px}
+ .home-topbar .xi-wordmark{display:none}
+ body:has(.bottom-nav) .xi-review{margin-top:76px}body:has(.xi-review) .app-shell:has(>.bottom-nav){padding-top:28px}
+ .app-shell .lineup-save-dock{top:80px}
+}
+.home-dashboard .home-topbar{margin-bottom:18px}
+.home-dashboard .home-league-switcher{background:none;border:0;padding:0;margin-top:11px;max-width:430px}
+.home-dashboard .home-league-switcher b{font-size:12px}
+.home-dashboard .home-week-context{margin-top:6px}
+.home-dashboard .xi-duel,.app-shell .real-score:not(.matchday-preview),.app-shell .matchday-hero{
+ background:#13231e url(/duel.svg) center/100% 100% no-repeat;color:#fff;--lime:#c1fa53;--muted:#c5d2cc;--text:#fff;--surface:#11201d;--surface2:#1b2926;--line:#ffffff20
+}
+.home-dashboard .xi-duel{padding:20px;margin:0 0 17px}
+.xi-duel .home-scoreboard{max-width:640px;margin:18px auto;gap:5px}
+.xi-duel .home-scoreboard .home-score-team{align-items:center;text-align:center;gap:6px;overflow-wrap:anywhere}
+.xi-duel .home-score-team span{font-size:clamp(16px,2.3vw,24px);font-weight:850;color:#fff;letter-spacing:-.04em}
+.xi-duel .home-score-team strong{font-size:34px}.xi-duel .home-scoreboard>b{font-style:italic;color:white;font-size:18px}
+.xi-duel .home-card-link{background:#c1fa53;color:#102007;border-radius:13px;justify-content:center;font-weight:800;margin:10px auto 0;width:fit-content;padding:10px 18px}
+.home-dashboard .xi-duel .home-season-strip{background:#09131082;border:0;margin-top:15px}
+.xi-ticket,.xi-rounds>a,.xi-replace{display:flex;align-items:center;gap:14px;border-radius:18px;padding:16px;background:var(--surface);margin-bottom:16px}
+.xi-ticket>span{font-size:24px;color:var(--lime);padding:6px 11px;background:var(--surface2);border-radius:12px}
+.xi-ticket small,.xi-rounds small,.xi-ledger small{display:block;color:var(--muted);font-size:12px;margin-top:4px}
+.xi-ticket>b{margin-left:auto;color:var(--lime);font-size:24px}
+.home-dashboard .home-action-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.home-dashboard .home-action-grid>a{padding:12px;background:var(--surface);border-color:var(--line);gap:8px}
+.home-dashboard .home-action-grid small{font-size:11px;overflow-wrap:anywhere}
+.home-dashboard .home-section{margin-bottom:17px}
+.home-player-news{padding:17px;min-width:0}
+.xi-pulse:before{content:"";display:inline-block;width:25px;height:19px;background:var(--lime);clip-path:polygon(0 49%,23% 49%,40% 0,59% 80%,72% 31%,82% 49%,100% 49%,100% 60%,78% 60%,74% 52%,58% 100%,39% 27%,29% 60%,0 60%);margin-right:8px}
+.home-dashboard .home-news-scroll{display:grid;grid-template-columns:minmax(0,1fr);margin:10px 0 0;padding:0;gap:0;overflow:visible}
+.home-dashboard .home-news-scroll article{grid-template-columns:18px 40px minmax(0,1fr) auto;align-items:center;gap:8px;background:none;padding:13px 0;border:none;border-top:1px solid var(--line);border-radius:0;min-height:0;width:auto}
+.home-news-scroll article>span:first-child{background:none;font-size:12px;color:var(--muted);width:auto}
+.home-news-scroll article>.player-headshot{width:40px;height:40px;border-radius:50%;overflow:visible}
+.home-news-scroll article>div p{margin:0}.home-news-scroll article>b{font-size:14px}
+.home-news-scroll article.home-news-empty>div{grid-column:1/-1}
+@media(min-width:960px){
+ .home-dashboard:has(.xi-duel){display:grid;grid-template-columns:minmax(0,1.28fr) minmax(0,1fr);column-gap:22px;align-content:start;align-items:start}
+ .home-dashboard:has(.xi-duel)>:not(.bottom-nav){grid-column:1/-1;min-width:0}
+ .home-dashboard:has(.xi-duel)>.xi-duel{grid-column:1;grid-row:span 2}
+ .home-dashboard:has(.xi-duel)>:is(.xi-ticket,.home-section){grid-column:2}
+}
+@media(max-width:430px){.home-dashboard .home-action-grid>a{display:flex;flex-direction:column;align-items:start;text-align:left}.home-dashboard .home-action-grid>a>span{display:none}.home-dashboard .home-league-switcher{gap:4px}.home-dashboard .xi-duel{padding:15px}.home-dashboard .home-news-scroll article{gap:6px}}
+
+.xi-toggle,.xi-names,.xi-check,.xi-replace,.xi-ledger details>div{display:flex;align-items:center;gap:8px}
+.xi-toggle,.app-shell :is(.player-market-tabs,.trade-tabs,.segmented.league-view-tabs,.market-status-filter){background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:5px}
+.xi-toggle button,.app-shell :is(.segmented.league-view-tabs,.player-market-tabs,.market-status-filter,.trade-tabs)>:is(button,a){display:grid;place-items:center;min-width:0;min-height:42px;padding:7px 4px;border-radius:11px;font-size:13px;font-weight:700;color:var(--muted);letter-spacing:0;line-height:1.2;text-transform:none;cursor:pointer;overflow-wrap:anywhere;text-decoration:none;border:0;background:none}
+.xi-toggle button{min-width:58px}
+.xi-toggle [aria-pressed=true],.app-shell :is(.segmented.league-view-tabs,.player-market-tabs,.market-status-filter,.trade-tabs)>button.active{background:var(--surface3);color:var(--lime)}
+.app-shell .segmented.league-view-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px}
+.app-shell .player-market-tabs:has(a){grid-template-columns:repeat(3,minmax(0,1fr))}
+.app-shell .market-status-filter{grid-template-columns:.6fr 1fr 1fr 1fr;gap:2px}
+.xi-check{font-size:14px;color:var(--muted);margin:14px 0}.xi-check input{width:18px;height:18px;accent-color:var(--lime)}
+.xi-replace{justify-content:space-between;background:var(--surface2);font-size:14px}.xi-replace button{color:var(--lime);background:transparent;border:none}
+.xi-trade{color:var(--rival);padding:12px 19px;font-weight:800;border-radius:12px;background:color-mix(in srgb,var(--rival) 10%,transparent)}
+.app-shell .market-player-card{background:var(--surface);gap:12px;padding:16px}
+.app-shell .market-player-card.doubtful{border-color:#dbb555}
+.app-shell .market-player-card.unavailable{border-color:#bd5864}
+.app-shell .market-player-primary strong{font-size:16px}
+.app-shell .market-player-metrics{background:var(--surface2);border:0}
+.app-shell .market-player-metrics span{background:none}
+.app-shell .market-player-footer{gap:9px}.app-shell .market-player-footer>span{overflow-wrap:anywhere}
+.xi-names{justify-content:space-between;margin:16px 0;font-size:14px;overflow-wrap:anywhere;color:var(--lime)}
+.xi-names b:last-child{color:var(--rival);text-align:right}
+.xi-pairs>div{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;padding:11px 0;border-top:1px solid var(--line)}
+.xi-pairs .pitch-player{width:100%;display:grid;grid-template-columns:minmax(0,1fr) 48px;gap:4px;justify-items:end;text-align:right;color:var(--text);background:none;border:0}
+.xi-pairs .pitch-player-photo{grid-row:1/3;grid-column:2}
+.xi-pairs>div>div:last-child .pitch-player{grid-template-columns:48px minmax(0,1fr);text-align:left;justify-items:start}
+.xi-pairs>div>div:last-child .pitch-player-photo{grid-column:1}
+.xi-pairs .pitch-player :is(strong,small){font-size:12px;color:inherit;background:none;white-space:normal;overflow-wrap:anywhere}
+.xi-pairs small{color:var(--muted);font-size:10px}
+.app-shell .shared-matchup-pitch,.app-shell .saved-team-pitch{background:repeating-linear-gradient(#ffffff04 0 6.25%,#00000008 6.25% 12.5%),linear-gradient(#25403a,#154330 48%,#184936);border-radius:17px}
+.shared-matchup-pitch .home-half .pitch-player-photo>.player-headshot{outline:1px solid #c1fa53}
+.shared-matchup-pitch .away-half .pitch-player-photo>.player-headshot{outline:1px solid #c4acff}
+.app-shell .matchday-hero:before,.app-shell .matchday-hero:after,.app-shell .matchday-manager .manager-monogram:before,.app-shell .matchday-manager .manager-monogram:after{display:none}
+.app-shell .matchday-hero .matchday-manager strong{color:white}
+.xi-rounds>a{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px;align-items:center;padding:20px 0;border-radius:0;border-bottom:1px solid var(--line);margin:0;font-size:14px;overflow-wrap:anywhere}
+.xi-rounds a span:last-child{text-align:right}.xi-rounds a b{color:var(--lime);text-align:center}
+.xi-rounds select{background:var(--surface2);border:1px solid var(--line);color:var(--text);padding:10px;border-radius:12px}
+.xi-ledger{margin:16px 0}.xi-ledger summary{padding:13px 0;cursor:pointer;font-size:14px;color:var(--lime);border-top:1px solid var(--line)}
+.xi-ledger details>div{justify-content:space-between;padding:8px;font-size:13px}
+@media(max-width:500px){
+ .app-shell :is(.segmented.league-view-tabs,.player-market-tabs,.market-status-filter,.trade-tabs)>:is(button,a){font-size:clamp(10px,2.85vw,13px);padding-inline:1px}
+ .app-shell .market-panel{padding:12px}.app-shell .market-player-card{padding:12px}
+ .app-shell .market-heading{flex-wrap:wrap}.app-shell .market-sort select{max-width:145px}
+ .app-shell .matchup-pitch-card{padding:11px}
+ .xi-pairs .pitch-player :is(strong,small){font-size:10px}
+}
+@media(min-width:760px){.app-shell .market-status-filter,.app-shell .trade-summary-sticky{top:80px}.app-shell{scroll-padding-top:88px}html{scroll-padding-top:88px}}
+
+.xi-animal{display:inline-block;flex:none;aspect-ratio:1;max-width:100%;vertical-align:middle}
+:is(.standing-row,.home-table-row) strong .xi-animal{margin-right:6px}
+.versus .xi-animal{display:block;margin:0 auto 6px}
+.xi-team-name{display:flex;align-items:center;gap:12px;font-weight:800;overflow-wrap:anywhere}
+.xi-collection{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:18px}
+.xi-collection article{display:grid;justify-items:center;gap:6px;background:#10211e;border:1px solid #ffffff1c;border-radius:18px;color:white;padding:14px}
+.xi-collection small{letter-spacing:.14em;font-size:10px;color:#afc3bd}
+.xi-collection span{font-size:13px;font-weight:650}
+.xi-collection i{margin:6px auto}

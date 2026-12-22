@@ -1,5 +1,7 @@
 "use client";
+import { TeamSymbol } from "@/components/team-symbol";
 
+import { LeagueRounds } from "@/components/league-rounds";
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { PageShell } from "@/components/page-shell";
@@ -145,7 +147,7 @@ export default function LeaguePage() {
   const [draft, setDraft] = useState<Draft>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [settingsBusy, setSettingsBusy] = useState(false);
-  const [leagueView, setLeagueView] = useState<"data" | "settings">("data");
+  const [leagueView, setLeagueView] = useState<"data" | "settings" | "schedule" | "results">("data");
   const [transactionWindow, setTransactionWindow] =
     useState<TransactionWindow | null>(null);
   const [scheduleFixture, setScheduleFixture] =
@@ -597,16 +599,20 @@ export default function LeaguePage() {
               className={leagueView === "data" ? "active" : ""}
               onClick={() => setLeagueView("data")}
             >
-              Standings & Stats
+              Table
             </button>
+            <button className={leagueView==="schedule"?"active":""} onClick={()=>setLeagueView("schedule")}>Schedule</button>
+            <Link href={`/trades?league=${active.league_id}`}>Trades</Link>
+            <button className={leagueView==="results"?"active":""} onClick={()=>setLeagueView("results")}>Results</button>
             <button
               className={leagueView === "settings" ? "active" : ""}
               onClick={() => setLeagueView("settings")}
             >
-              League Settings
+              Settings
             </button>
           </section>
-          {leagueView === "data" ? (
+          {leagueView==="schedule"||leagueView==="results"?
+            <LeagueRounds key={active.league_id} leagueId={active.league_id} week={transactionWindow?.gameweek} managers={managers} activity={leagueView==="results"}/> : leagueView === "data" ? (
             <>
               <section className="panel league-stats-card">
                 <div className="section-row">
@@ -648,7 +654,7 @@ export default function LeaguePage() {
                   <span className="muted-chip">{standings.length} TEAMS</span>
                 </div>
                 <div className="standings-head"><span>#</span><span>Team</span><span>P</span><span>W-D-L</span><span>Pts</span><span>FP</span></div>
-                {standings.map((row) => <div className="standing-row" key={row.user_id}><span>{row.rank}</span><strong>{row.team_name}</strong><span>{row.played}</span><span>{row.wins}-{row.draws}-{row.losses}</span><b>{row.points}</b><span>{Number(row.fantasy_points)}</span></div>)}
+                {standings.map((row) => <div className="standing-row" key={row.user_id}><span>{row.rank}</span><strong><TeamSymbol league={active.league_id} members={managers} id={row.user_id} size={20}/>{row.team_name}</strong><span>{row.played}</span><span>{row.wins}-{row.draws}-{row.losses}</span><b>{row.points}</b><span>{Number(row.fantasy_points)}</span></div>)}
                 {!standings.length ? <p className="empty-state">Standings begin after the first completed matchup.</p> : null}
               </section>
             </>

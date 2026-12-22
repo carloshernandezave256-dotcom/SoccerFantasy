@@ -73,6 +73,7 @@ export function TradeCenter() {
       id: string,
       currentUser: string,
       format: "draft" | "pack" | "auction",
+      target?:string|null,
     ) => {
       setLoading(true);
       const [orderResult, pickResult, cardResult, tradeResult] =
@@ -127,7 +128,9 @@ export function TradeCenter() {
       setPicks(roster as Pick[]);
       setTrades((tradeResult.data ?? []) as unknown as Trade[]);
       setOffered([]);
-      setRequested([]);
+      const desired = target && format==="draft" ? (roster as Pick[]).find(p=>p.user_id!==currentUser && p.players?.asset_id==="p:"+target) : null;
+      setRequested(desired?.players ? [desired.players.asset_id] : []);
+      if(desired){setPartner(desired.user_id);setBuildStep(2)}
       setLoading(false);
     },
     [],
@@ -158,7 +161,7 @@ export function TradeCenter() {
       if (active) {
         setLeague(active.league_id);
         setGameFormat(active.game_format);
-        await loadLeague(active.league_id, user.id, active.game_format);
+        await loadLeague(active.league_id, user.id, active.game_format, new URLSearchParams(window.location.search).get("player"));
       } else setLoading(false);
     })();
   }, [loadLeague]);

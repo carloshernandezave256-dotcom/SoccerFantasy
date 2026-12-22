@@ -2,13 +2,14 @@
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
+import { preview } from "@/lib/preview-policy";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { useLanguage } from "@/lib/i18n";
 
 export default function LoginPage() {
   const router = useRouter();
   const { language, setLanguage, t } = useLanguage();
-  const [mode, setMode] = useState<"login" | "signup">("signup");
+  const [mode, setMode] = useState<"login" | "signup">(preview?"login":"signup");
   const [name, setName] = useState(""); const [email, setEmail] = useState(""); const [password, setPassword] = useState(""); const [betaCode, setBetaCode] = useState("");
   const [message, setMessage] = useState(""); const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -46,10 +47,10 @@ export default function LoginPage() {
         <p className="eyebrow">{mode === "signup" ? t("auth.welcomeManager", "WELCOME, MANAGER") : t("auth.welcomeBack", "WELCOME BACK")}</p>
         <h1>{mode === "signup" ? t("auth.createTitle", "Create your account.") : t("auth.loginTitle", "Log in to your club.")}</h1>
         <p className="auth-copy">{mode === "signup" ? t("auth.createCopy", "Join a league, build your squad and start competing.") : t("auth.loginCopy", "Your leagues, lineups and matchups are waiting.")}</p>
-        <div className="auth-mode" role="group" aria-label={t("auth.action", "Account action")}>
+        {!preview && <div className="auth-mode" role="group" aria-label={t("auth.action", "Account action")}>
           <button type="button" aria-pressed={mode === "signup"} className={mode === "signup" ? "active" : ""} onClick={()=>setMode("signup")}>{t("auth.create", "Create account")}</button>
           <button type="button" aria-pressed={mode === "login"} className={mode === "login" ? "active" : ""} onClick={()=>setMode("login")}>{t("auth.login", "Log in")}</button>
-        </div>
+        </div>}
         <form className="form-card auth-form" onSubmit={submit}>
           {mode === "signup" ? <label>{t("auth.managerName", "Manager name")}<input autoComplete="name" value={name} onChange={e=>setName(e.target.value)} minLength={2} required /></label> : null}
           <label>{t("auth.email", "Email")}<input type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} required /></label>

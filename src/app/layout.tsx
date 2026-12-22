@@ -1,3 +1,4 @@
+import { preview } from "@/lib/preview-policy";
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import "./player-headshot.css";
@@ -16,6 +17,7 @@ import "./waivers.css";
 import "./packs.css";
 import "./auction.css";
 import "./polish.css";
+import "./matchday.css";
 import { LegalDisclosureGate } from "@/components/legal-disclosure-gate";
 import { BetaAccessGate } from "@/components/beta-access-gate";
 import { SessionGuard } from "@/components/session-guard";
@@ -30,7 +32,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#08110d",
+  themeColor: "#080f0e",
 };
 
 export default function RootLayout({
@@ -40,6 +42,7 @@ export default function RootLayout({
     <html lang="en">
       <body>
         <LanguageProvider>
+          {preview && <aside className="xi-review" role="status">STAGING · Live league data · Changes blocked</aside>}
           <SessionGuard>{children}</SessionGuard>
           <LeagueChat />
           <LegalDisclosureGate />

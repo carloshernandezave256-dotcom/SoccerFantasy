@@ -1,3 +1,4 @@
+import {preview,previewFetch} from "./preview-policy";
 import { createClient } from "@supabase/supabase-js";
 
 const projectUrl =
@@ -9,5 +10,6 @@ const publishableKey =
 
 export const isSupabaseConfigured = Boolean(projectUrl && publishableKey);
 export const supabase = createClient(projectUrl, publishableKey, {
+  ...(preview ? {global:{fetch:previewFetch}} : {}),
   auth: { flowType: "pkce", detectSessionInUrl: true, persistSession: true },
 });
