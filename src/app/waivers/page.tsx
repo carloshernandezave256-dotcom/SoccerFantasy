@@ -11,7 +11,7 @@ import { PlayerHeadshot } from "@/components/player-headshot";
 import { PlayerStatsDialog } from "@/components/player-stats-dialog";
 import { loadPlayerSeasonTotals, type PlayerSeasonTotal } from "@/lib/player-season-totals";
 import {fixturesForFantasyWeek} from "@/lib/fantasy-week-window";
-import {fixtureForClub,fixtureOpponent,fixtureVenue,type PlayerFixture} from "@/lib/player-fixtures";
+import {weekAbsence,fixtureForClub,fixtureOpponent,fixtureVenue,type PlayerFixture} from "@/lib/player-fixtures";
 
 type League = { league_id: string; league_name: string; team_name: string; is_commissioner: boolean; game_format?: string; player_pool?: string; calendar_competition:string };
 type Player = { id: number; full_name: string; position: string; club: string; competition: string; draft_rank?: number; photo_url?:string|null; injured?:boolean; doubtful_until?:string|null; injury_type?:string|null; injury_reason?:string|null; expected_return?:string|null };
@@ -239,12 +239,13 @@ export default function WaiversPage() {
             const current=currentScoreByPlayer.get(player.id);
             const fixture=fixtureForClub(weekFixtures,player.club);
             const watching=watchlist.has(player.id);
-            const currentLabel=current?.status==="live"?"LIVE":current?.status==="final"?"FINAL":current?"UPCOMING":"NO WEEK DATA";
+            const absence=weekAbsence(fixture,weekFixtures.length>0,current);
+            const currentLabel=absence?absence.toUpperCase():current?.status==="live"?"LIVE":current?.status==="final"?"FINAL":current?"UPCOMING":"NO WEEK DATA";
             const doubtful=hasDoubtfulWarning({injured:Boolean(player.injured),doubtful_until:player.doubtful_until??null});
-            return <article className={`market-player-card ${owner?"owned":"available"} ${player.injured?"unavailable":doubtful?"doubtful":""}`} key={player.id} role="button" tabIndex={0} onClick={()=>setStatsPlayer(player)} onKeyDown={event=>{if(event.target===event.currentTarget&&(event.key==="Enter"||event.key===" "))setStatsPlayer(player)}}>
+            return <article className={`market-player-card ${absence?"xi-inactive":""} ${owner?"owned":"available"} ${player.injured?"unavailable":doubtful?"doubtful":""}`} key={player.id} role="button" tabIndex={0} onClick={()=>setStatsPlayer(player)} onKeyDown={event=>{if(event.target===event.currentTarget&&(event.key==="Enter"||event.key===" "))setStatsPlayer(player)}}>
               <div className="market-player-primary">
                 <PlayerHeadshot name={player.full_name} position={player.position} photoUrl={player.photo_url}/>
-                <div><span className={`position ${player.position.toLowerCase()}`}>{player.position}</span><strong>{player.full_name}</strong><small>{player.club} · {player.competition}</small>{fixture?<span className="market-player-fixture"><b>{fixtureVenue(fixture,player.club)==="Home"?"vs":"@"} {fixtureOpponent(fixture,player.club)}</b> · {new Date(fixture.kickoff).toLocaleString([], {weekday:"short",hour:"numeric",minute:"2-digit"})}</span>:<span className="market-player-fixture pending">This week&apos;s fixture unavailable</span>}</div>
+                <div><span className={`position ${player.position.toLowerCase()}`}>{player.position}</span><strong>{player.full_name}</strong><small>{player.club} · {player.competition}</small>{fixture?<span className="market-player-fixture"><b>{fixtureVenue(fixture,player.club)==="Home"?"vs":"@"} {fixtureOpponent(fixture,player.club)}</b> · {new Date(fixture.kickoff).toLocaleString([], {weekday:"short",hour:"numeric",minute:"2-digit"})}</span>:<span className="market-player-fixture pending">{absence??"This week’s fixture unavailable"}</span>}</div>
                 <button type="button" className={`market-watch ${watching?"active":""}`} aria-label={watching?`Remove ${player.full_name} from watchlist`:`Add ${player.full_name} to watchlist`} onClick={event=>{event.stopPropagation();void toggleWatchlist(player.id)}}>{watching?"★":"☆"}</button>
               </div>
               <div className="market-player-metrics">

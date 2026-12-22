@@ -160,3 +160,18 @@ body{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-se
 .xi-score-line small{margin-top:3px;line-height:1.4}
 .xi-score-line b{white-space:nowrap;font-variant-numeric:tabular-nums}
 .xi-match-ledger p{font-size:13px}
+
+/* Keep status badges and actions in color even when a player has no game. */
+.xi-inactive .player-headshot img,.xi-inactive .player-headshot-fallback,
+:is(.saved-bench-player,.saved-pitch-player):has(.xi-no-match) :is(.api-headshot,.shirt:not(:has(img,.injury-cross))),
+.xi-inactive .market-player-metrics,.xi-inactive .position{
+  filter:grayscale(1);opacity:.54
+}
+.xi-inactive :is(.market-player-primary strong,.market-player-fixture,.bench-player-copy,.impact-copy),
+.xi-inactive.pitch-player>strong,.xi-inactive.pitch-player>small,
+:is(.saved-bench-player,.saved-pitch-player):has(.xi-no-match)>strong,
+.app-shell .xi-no-match,.app-shell .xi-no-match b,.xi-inactive .active-player-fixture b{
+  color:#a6afad!important
+}
+.xi-inactive .pitch-player-photo>b,.xi-inactive.bench-player>b{filter:grayscale(1)}
+.xi-inactive .player-headshot{background:#39413f}

@@ -41,7 +41,7 @@ export function RecentForm({matches,club,loading}:{matches:Match[];club:string;l
           aria-label={date(row)+", "+opponent(row)+", "+pts+" fantasy points"}
           aria-expanded={open&&active===row} aria-controls={ledgerId}
           onClick={()=>{select(row.fixture_id);setExpanded(!open||active!==row)}}>
-          <b>{pts}</b>
+          <b>{row.minutes===0&&pts===0?"DNP":pts}</b>
           <span className="xi-track">
             <i style={{top:zero}}/>
             <em style={{top:zero-Math.max(0,pts)*scale,height:Math.max(3,Math.abs(pts)*scale),background:pts<0?"#ff7986":pts===0?"#97a7a3":"#bdff43"}}/>
@@ -55,7 +55,7 @@ export function RecentForm({matches,club,loading}:{matches:Match[];club:string;l
         {active.home_score!=null&&active.away_score!=null&&
           (" · "+(home?active.home_score:active.away_score)+"–"+(home?active.away_score:active.home_score))}
       </strong>
-      <small>{active.minutes} min{active.rating!=null?" · "+Number(active.rating).toFixed(1)+" rating":""} · {Number(active.points)} FP</small>
+      <small>{active.minutes===0&&Number(active.points)===0?"Did not play":active.minutes+" min"}{active.rating!=null?" · "+Number(active.rating).toFixed(1)+" rating":""} · {Number(active.points)} FP</small>
     </div>
     <div className="xi-match-ledger" id={ledgerId} hidden={!open} aria-live="polite">
       {open&&<>

@@ -39,3 +39,15 @@ export function fixtureVenue(fixture:PlayerFixture,club:string){
 export function fixtureForClub(fixtures:PlayerFixture[],club:string){
   return fixtures.find(fixture=>isPlayersClub(fixture.home_team,club)||isPlayersClub(fixture.away_team,club))??null;
 }
+
+// A missing schedule isn't evidence of a blank week.
+export function weekAbsence(
+  fixture:{status:string}|null, scheduleLoaded:boolean,
+  score?:{status:string;minutes:number;stats_received?:boolean;fantasy_points:number|string}
+){
+  if(score&&(score.minutes>0||Number(score.fantasy_points)!==0))return null;
+  if(!fixture&&scheduleLoaded&&score?.status!=="live")return "No match";
+  if(fixture&&["PST","CANC"].includes(fixture.status))return "No match";
+  if(score?.status==="final"&&score.stats_received&&score.minutes===0)return "Did not play";
+  return null;
+}
