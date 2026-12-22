@@ -222,9 +222,9 @@ export function TeamManager(){
   const lineupStatusTone=lineupLocked?"locked":valid?"ready":"attention";
   const lineupDeadline=rollingLocks?"This week only · Gray players are locked. Other players lock at kickoff.":lineupLock
     ? lineupLocked
-      ? "Reopens after gameweek results are verified"
+      ? "Reopens with the next gameweek"
       : lineupLock.locks_at === null
-        ? "This gameweek stays open until results are finalized"
+        ? "Lineup open · Deadline pending"
         : `Locks ${new Date(lineupLock.locks_at).toLocaleString([], {weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})}`
     : "Lineup deadline will appear when the gameweek schedule is ready";
 
@@ -260,7 +260,7 @@ export function TeamManager(){
 
   function reorderStarter(id:number,targetId:number){
     if(lockedIds.has(id)||lockedIds.has(targetId))return;
-    if(lineupLocked){setMessage("Your full lineup is locked until every fixture in this gameweek is final.");return}
+    if(lineupLocked){setMessage("You can edit your lineup when the next gameweek opens.");return}
     const previous=[...starterOrder],next=reorderWithinPosition(roster,previous,id,targetId);
     if(!next)return;
     if(previous.some((playerId,index)=>lockedIds.has(playerId)&&next[index]!==playerId))return;
@@ -312,7 +312,7 @@ export function TeamManager(){
   }
 
   async function save(){
-    if(lineupLocked){setMessage("Your full lineup is locked until every fixture in this gameweek is final.");return}
+    if(lineupLocked){setMessage("You can edit your lineup when the next gameweek opens.");return}
     if(!isMine||!valid||captain===null){setMessage("Choose a valid starting XI and Captain before saving.");return}
     suppressRefreshUntil.current=Date.now()+4000;
     const start=[...starterOrder.filter(id=>starters.has(id)),...[...starters].filter(id=>!starterOrder.includes(id))];
@@ -349,7 +349,7 @@ export function TeamManager(){
         </div>
       </section>
       {isMine&&!editing?<button className="primary-button full-button edit-lineup-button" disabled={lineupLocked||!locksReady} onClick={()=>{setEditing(true);setSelectedStarter(null);setMessage("Tap a starter, then tap another same-position starter to reorder or choose an eligible bench replacement.")}}>{lineupLocked?"Lineup locked":valid?"Edit lineup":"Complete lineup"}</button>:null}
-      {isMine&&lineupLocked?<section className="panel lineup-lock-banner"><strong>Gameweek {lineupLock?.gameweek} lineup locked</strong><p>Your starting XI, bench order, player arrangement, and Captain reopen together after this gameweek’s results and substitutions are verified.</p></section>:null}
+      {isMine&&lineupLocked?<section className="panel lineup-lock-banner"><strong>Gameweek {lineupLock?.gameweek} lineup locked</strong><p>You can edit your starting XI, bench order and captain when the next gameweek opens, even if these results are still pending.</p></section>:null}
       {isMine&&editing&&unavailableStarters.length?<section className="panel lineup-availability-alert"><strong>Replace unavailable starters</strong><p>{unavailableStarters.map(player=>player.full_name).join(", ")} cannot be saved in the Starting XI. Select an available bench player, then replace the starter.</p></section>:null}
       {isMine&&editing?<><section className="lineup-save-dock"><span className={dirty?"dirty":valid?"ready":"attention"}><b>{dirty?"UNSAVED CHANGES":valid?"LINEUP READY":"ACTION NEEDED"}</b><small>{captain===null?"Choose a Captain to finish":dirty?"Save your changes":"Your XI and Captain are complete"}</small></span><button type="button" className="primary-button" disabled={!valid||!locksReady} onClick={save}>{captain===null?"Choose Captain":"Save lineup"}</button></section><section className="team-captain-control"><div><small>CAPTAIN</small><strong>{captainPlayer?.full_name??"Choose your Captain"}</strong><p>Captain earns +50% fantasy points.</p></div><select className="league-select captain-select" aria-label="Choose Captain" disabled={captainLocked||!locksReady} value={captain??""} onChange={event=>{const next=Number(event.target.value);if(!next)return;const previous=captain;setCaptain(next);setSelectedStarter(null);setDirty(true);void persistCaptain(next,previous)}}><option value="">Choose Captain</option>{starterOrder.filter(id=>starters.has(id)).flatMap(id=>{const player=roster.find(item=>item.id===id);return player?[<option key={player.id} value={player.id} disabled={lockedIds.has(player.id)}>{player.full_name}</option>]:[]})}</select></section>{message?<p className="team-instruction">{message}</p>:null}<SavedTeamPitch lockedIds={lockedIds} benchOrder={orderedBench} leagueId={league} roster={roster} starters={starters} starterOrder={starterOrder} captain={captain} showPackCards={showPackCards} editing onBenchMove={moveBench} allowDrag={false} selectedStarter={selectedStarter} compatibleBenchIds={compatibleBenchIds} onInfo={id=>setInfoPlayer(roster.find(player=>player.id===id)??null)} onStarter={tapStarter} onReorder={(id,targetId)=>{setSelectedStarter(null);reorderStarter(id,targetId)}} onBench={replaceStarterWithBench}/><div className="lineup-edit-actions"><button type="button" className="secondary-button" disabled={lockedIds.size>0} onClick={resetTo433}>Reset 4-3-3</button><button type="button" className="secondary-button" disabled={!dirty&&!undoOrder} onClick={()=>void undoChanges()}>Undo</button></div></>:<><SavedTeamPitch lockedIds={lockedIds} benchOrder={orderedBench} leagueId={league} roster={roster} starters={starters} starterOrder={starterOrder} captain={captain} showPackCards={showPackCards} onInfo={id=>setInfoPlayer(roster.find(player=>player.id===id)??null)} onBench={id=>setInfoPlayer(roster.find(player=>player.id===id)??null)}/>{!isMine?<div className="view-only-banner">Viewing {viewedManager?.team_name} · Read only</div>:null}</>}
     </>}
