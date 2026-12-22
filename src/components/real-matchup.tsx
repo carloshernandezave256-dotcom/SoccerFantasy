@@ -390,7 +390,7 @@ export function RealMatchup(){
     {message?<section className="panel empty-state">{message}</section>:null}
     {viewingPendingWeekend?<>
       <section className="panel fixture-list" aria-label={`Week ${gameweek} fantasy pairings`}>
-        <div className="section-row"><div><h2>Week {gameweek} fantasy pairings</h2>{league && isConfirmedSkippedWeek(league.league_id,activeWeek)?<p className="score-context">The midweek round was skipped. Its pairings carry forward without any midweek points.</p>:null}</div><span className="home-status live">Scoring pending</span></div>
+        <div className="section-row"><div><h2>Week {gameweek} fantasy pairings</h2>{league && isConfirmedSkippedWeek(league.league_id,activeWeek)?<p className="score-context">The midweek round was skipped. No midweek points count.</p>:null}</div><span className="home-status live">Scoring pending</span></div>
         {weekFixtures.map(matchup=>(
           <div className="fixture-row" key={matchup.id}>
             <span>{managers.find(manager=>manager.user_id===matchup.home_user_id)?.team_name??"Home team"}</span>

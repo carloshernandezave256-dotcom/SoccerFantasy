@@ -1,4 +1,5 @@
 "use client";
+import { ScoringAlerts } from "@/components/scoring-alerts";
 
 import { ChangeEvent, FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -191,6 +192,7 @@ export function AccountMenu({ compact = false }: { compact?: boolean }) {
     email.toLowerCase() === "carloshernandezave256@gmail.com";
   return (
     <>
+      {isDeveloper && <ScoringAlerts compact />}
       <button
         className={`account-trigger ${compact ? "compact" : ""}`}
         onClick={() => setOpen(true)}
