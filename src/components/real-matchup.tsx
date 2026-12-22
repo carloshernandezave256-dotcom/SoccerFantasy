@@ -9,14 +9,15 @@ import { preview } from "@/lib/preview-policy";
 import { supabase } from "@/lib/supabase";
 import { type LedgerEntry } from "@/lib/scoring";
 import { returnEstimateLabel } from "@/lib/return-estimate";
-import { fantasyWeekWindow, fixtureInsideFantasyWeek } from "@/lib/fantasy-week-window";
+import { fantasyWeekWindow, fixturesForFantasyWeek } from "@/lib/fantasy-week-window";
 import { resolveActiveLeague } from "@/lib/active-league";
 import { pendingWeekendForLeague } from "@/lib/pending-weekend-results";
 import { isConfirmedSkippedWeek, matchupsWhileSkipIsPending } from "@/lib/confirmed-week-skip";
 import { PendingWeekendResults } from "./pending-weekend-results";
 import { PlayerHeadshot } from "./player-headshot";
 import { partitionMatchupLineup, selectMatchupLineup } from "@/lib/matchup-lineup";
-import { fixtureForClub, normalizeClubName, playerDataStatusCopy, resolvePlayerDataStatus, type PlayerDataStatus, type PlayerFixture } from "@/lib/matchup-player-status";
+import {weekAbsence,isPlayersClub} from "@/lib/player-fixtures";
+import { playerDataStatusCopy, resolvePlayerDataStatus, type PlayerDataStatus, type PlayerFixture } from "@/lib/matchup-player-status";
 import { loadPlayerSeasonTotals, type PlayerSeasonTotal } from "@/lib/player-season-totals";
 import { managerTrend, projectPlayerPoints, projectedLineupForecast, type PlayerProjection, type ProjectionFixture } from "@/lib/matchup-preview";
 
@@ -24,7 +25,7 @@ type League={league_id:string;league_name:string;team_name:string;game_format:st
 type Manager={draft_slot:number;user_id:string;team_name:string};
 type Matchup={id:string;gameweek:number;home_user_id:string;away_user_id:string;home_score:number|string;away_score:number|string;status:"scheduled"|"live"|"final"};
 type PlayerSource={id:number;full_name:string;position:string;club:string;competition?:string|null;photo_url?:string|null;injured?:boolean;injury_type?:string|null;injury_reason?:string|null;expected_return?:string|null;fotmob_expected_return?:string|null};
-type Player={id:number;full_name:string;position:string;club:string;competition?:string|null;photo_url?:string|null;injured?:boolean;injury_type?:string|null;injury_reason?:string|null;expected_return?:string|null;fotmob_expected_return?:string|null;captain?:boolean;isBench?:boolean;score:number;baseScore:number;rating:number|null;minutes:number;status:"not_started"|"live"|"final";dataStatus:PlayerDataStatus;ledger:LedgerEntry[];goals:number;assists:number;yellowCards:number;redCards:number;fixture:PlayerFixture|null;stats:ScoreRow|null};
+type Player={absence?:string|null;id:number;full_name:string;position:string;club:string;competition?:string|null;photo_url?:string|null;injured?:boolean;injury_type?:string|null;injury_reason?:string|null;expected_return?:string|null;fotmob_expected_return?:string|null;captain?:boolean;isBench?:boolean;score:number;baseScore:number;rating:number|null;minutes:number;status:"not_started"|"live"|"final";dataStatus:PlayerDataStatus;ledger:LedgerEntry[];goals:number;assists:number;yellowCards:number;redCards:number;fixture:PlayerFixture|null;stats:ScoreRow|null};
 type TeamView={userId:string;name:string;score:number;players:Player[];bench:Player[];lineupSet:boolean};
 type ScoreRow={player_id:number;rating:number|null;minutes:number;goals:number;assists:number;shots_on_target:number;big_chances_missed:number;completed_passes:number;tackles_won:number;penalty_goals:number;penalties_missed:number;penalties_conceded:number;saves:number;penalties_saved:number;goals_conceded:number;yellow_cards:number;second_yellow_cards:number;red_cards:number;own_goals:number;stats_received:boolean;status:"not_started"|"live"|"final";fantasy_points:number|string;score_ledger:LedgerEntry[]};
 type RecentScoreRow={player_id:number;gameweek:number;fantasy_points:number|string;minutes:number;status:string};
@@ -49,19 +50,19 @@ function EventBadges({player}:{player:Player}){
 function PitchPlayer({player,onSelect}:{player:Player;onSelect:(player:Player)=>void}){
   const words=player.full_name.trim().split(/\s+/);
   const displayName=player.full_name.length>13&&words.length>1?`${words[0][0]}. ${words.slice(1).join(" ")}`:player.full_name;
-  return <button className="pitch-player" onClick={()=>onSelect(player)} aria-label={`Open ${player.full_name} scoring breakdown`}>
+  return <button className={`pitch-player ${player.absence?"xi-inactive":""}`} onClick={()=>onSelect(player)} aria-label={`Open ${player.full_name} scoring breakdown`}>
     <span className="pitch-player-photo"><PlayerHeadshot name={player.full_name} position={player.position} photoUrl={player.photo_url}/><b className={player.score<0?"negative":"positive"}>{player.score}</b><EventBadges player={player}/></span>
     <strong title={player.full_name}>{displayName}</strong>
-    <small>{player.position} · {fixtureLabel(player.fixture,player.club)}</small>
+    <small>{player.position} · {player.absence??fixtureLabel(player.fixture,player.club)}</small>
   </button>;
 }
 
 function BenchPlayer({player,onSelect}:{player:Player;onSelect:(player:Player)=>void}){
   const words=player.full_name.trim().split(/\s+/);
   const displayName=player.full_name.length>18&&words.length>1?`${words[0][0]}. ${words.slice(1).join(" ")}`:player.full_name;
-  return <button className="bench-player" onClick={()=>onSelect(player)} aria-label={`Open ${player.full_name} bench scoring card`}>
+  return <button className={`bench-player ${player.absence?"xi-inactive":""}`} onClick={()=>onSelect(player)} aria-label={`Open ${player.full_name} bench scoring card`}>
     <span className="bench-player-photo"><PlayerHeadshot name={player.full_name} position={player.position} photoUrl={player.photo_url}/><EventBadges player={player}/></span>
-    <span className="bench-player-copy"><strong title={player.full_name}>{displayName}</strong><small>{player.position} · {player.club}</small><small className="active-player-fixture compact"><b>{fixtureLabel(player.fixture,player.club)}</b>{player.fixture?<i>{new Date(player.fixture.kickoff).toLocaleString([], {weekday:"short",hour:"numeric",minute:"2-digit"})}</i>:null}</small></span>
+    <span className="bench-player-copy"><strong title={player.full_name}>{displayName}</strong><small>{player.position} · {player.club}</small><small className="active-player-fixture compact"><b>{player.absence??fixtureLabel(player.fixture,player.club)}</b>{player.fixture?<i>{new Date(player.fixture.kickoff).toLocaleString([], {weekday:"short",hour:"numeric",minute:"2-digit"})}</i>:null}</small></span>
     <b className={player.score<0?"negative":"positive"}>{player.score} pts</b>
   </button>;
 }
@@ -72,11 +73,11 @@ function PlayerStatus({status}:{status:PlayerDataStatus}){
 
 function fixtureOpponent(fixture:PlayerFixture|null,club:string){
   if(!fixture)return"Opponent to be confirmed";
-  return normalizeClubName(fixture.home_team)===normalizeClubName(club)?fixture.away_team:fixture.home_team;
+  return isPlayersClub(fixture.home_team,club)?fixture.away_team:fixture.home_team;
 }
 function fixtureLabel(fixture:PlayerFixture|null,club:string){
   if(!fixture)return"Fixture pending";
-  return `${normalizeClubName(fixture.home_team)===normalizeClubName(club)?"vs":"@"} ${fixtureOpponent(fixture,club)}`;
+  return `${isPlayersClub(fixture.home_team,club)?"vs":"@"} ${fixtureOpponent(fixture,club)}`;
 }
 
 
@@ -84,6 +85,7 @@ function MatchupPlayerDialog({player,gameweek,lastUpdated,onClose}:{player:Playe
   const[history,setHistory]=useState<HistoryRow[]>([]),[historyLoading,setHistoryLoading]=useState(true);
   useEffect(()=>{let active=true;setHistoryLoading(true);void supabase.rpc("player_form_history",{p_player_id:player.id}).then(({data})=>{if(active){setHistory((data??[]) as HistoryRow[]);setHistoryLoading(false)}});return()=>{active=false}},[player.id]);
   const started=player.dataStatus!=="upcoming";
+  const blank=player.absence==="No match";
   const fixture=player.fixture;
   const returnDate=player.expected_return;
   const statItems=player.stats?[{label:"Minutes",value:player.minutes},{label:"Goals",value:player.stats.goals},{label:"Assists",value:player.stats.assists},{label:"Shots on target",value:player.stats.shots_on_target},{label:"Completed passes",value:player.stats.completed_passes},{label:player.position==="GK"?"Saves":"Goals conceded",value:player.position==="GK"?player.stats.saves:player.stats.goals_conceded}]:[];
@@ -93,14 +95,14 @@ function MatchupPlayerDialog({player,gameweek,lastUpdated,onClose}:{player:Playe
       <header className="ledger-header"><span className={`position ${player.position.toLowerCase()}`}>{player.position}</span>{player.isBench?<span className="bench-ledger-label">BENCH · NOT COUNTED</span>:null}<button className="ledger-close" onClick={onClose} aria-label="Close player report" autoFocus>×</button></header>
       <div className="ledger-scroll">
         <section className="matchup-player-identity"><PlayerHeadshot name={player.full_name} position={player.position} photoUrl={player.photo_url}/><div><p className="eyebrow">GAMEWEEK {gameweek} REPORT</p><h2 id="ledger-player-name">{player.full_name}</h2><p>{player.club}{player.competition?` · ${player.competition}`:""}{player.captain?" · Captain":""}</p></div></section>
-        <section className="matchup-fixture-summary"><div><small>{fixture?new Date(fixture.kickoff).toLocaleString([], {weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"FIXTURE PENDING"}</small><strong>{fixtureLabel(fixture,player.club)}</strong><span>{fixture?fixture.status.replaceAll("_"," "):"The fixture has not synchronized yet."}</span></div><PlayerStatus status={player.dataStatus}/></section>
-        <div className={`ledger-data-status status-${player.dataStatus}`}><PlayerStatus status={player.dataStatus}/><span><strong>{playerDataStatusCopy[player.dataStatus].title}</strong><small>{playerDataStatusCopy[player.dataStatus].detail}</small></span></div>
+        <section className="matchup-fixture-summary"><div><small>{fixture?new Date(fixture.kickoff).toLocaleString([], {weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):blank?"GAMEWEEK "+gameweek:"FIXTURE PENDING"}</small><strong>{player.absence??fixtureLabel(fixture,player.club)}</strong><span>{fixture?fixture.status.replaceAll("_"," "):blank?"":"The fixture has not synchronized yet."}</span></div>{!blank&&<PlayerStatus status={player.dataStatus}/>}</section>
+        {!blank&&<div className={`ledger-data-status status-${player.dataStatus}`}><PlayerStatus status={player.dataStatus}/><span><strong>{playerDataStatusCopy[player.dataStatus].title}</strong><small>{playerDataStatusCopy[player.dataStatus].detail}</small></span></div>}
         {player.injured?<section className="matchup-availability"><small>AVAILABILITY</small><strong>{player.injury_reason??player.injury_type??"Unavailable"}</strong>{returnDate?<span>Expected return: {returnEstimateLabel(returnDate)}</span>:null}</section>:null}
         <DoubtfulNotice playerId={player.id}/><section className="matchup-points-hero"><div><small>{player.isBench?"BENCH POINTS":"GAMEWEEK POINTS"}</small><strong>{player.score}</strong></div>{player.captain?<div><small>BEFORE CAPTAIN</small><strong>{player.baseScore}</strong><span>+50% applied</span></div>:null}{player.rating!==null?<div><small>API RATING</small><strong>{player.rating.toFixed(1)}</strong></div>:null}</section>
         {started&&statItems.length?<section className="matchup-live-stats">{statItems.map(item=><div key={item.label}><strong>{item.value}</strong><small>{item.label}</small></div>)}</section>:null}
         <RecentForm key={player.id} matches={history} club={player.club} loading={historyLoading}/>
         {!historyLoading&&<SeasonSummary matches={history} position={player.position}/>}
-        <section className="matchup-ledger-block"><div className="section-row"><div><p className="eyebrow">SCORING LEDGER</p><h3>{started?"How the points were earned":"Available when the match starts"}</h3></div></div>{started?(player.ledger.length?<><div className="ledger">{player.ledger.map(entry=><div key={entry.code}><span><strong>{entry.label}</strong><small>{entry.detail}</small></span><b className={entry.points<0?"negative":"positive"}>{entry.points>0?"+":""}{entry.points}</b></div>)}</div><div className="ledger-reconcile"><span>Ledger total</span><strong>{player.score} pts</strong></div></>:<div className="ledger-empty"><strong>{playerDataStatusCopy[player.dataStatus].title}</strong><p>{playerDataStatusCopy[player.dataStatus].detail}</p></div>):<div className="ledger-empty"><strong>Scoring has not opened</strong><p>The itemized ledger will appear here as soon as this player’s fixture begins.</p></div>}</section>
+        {!blank&&<section className="matchup-ledger-block"><div className="section-row"><div><p className="eyebrow">SCORING LEDGER</p><h3>{started?"How the points were earned":"Available when the match starts"}</h3></div></div>{started?(player.ledger.length?<><div className="ledger">{player.ledger.map(entry=><div key={entry.code}><span><strong>{entry.label}</strong><small>{entry.detail}</small></span><b className={entry.points<0?"negative":"positive"}>{entry.points>0?"+":""}{entry.points}</b></div>)}</div><div className="ledger-reconcile"><span>Ledger total</span><strong>{player.score} pts</strong></div></>:<div className="ledger-empty"><strong>{playerDataStatusCopy[player.dataStatus].title}</strong><p>{playerDataStatusCopy[player.dataStatus].detail}</p></div>):<div className="ledger-empty"><strong>Scoring has not opened</strong><p>The itemized ledger will appear here as soon as this player’s fixture begins.</p></div>}</section>}
         {player.isBench?<p className="bench-points-note">These points show the player’s performance but are excluded from the matchup total.</p>:null}<p className="matchup-report-freshness">{lastUpdated?`Stored data refreshed ${lastUpdated.toLocaleTimeString([], {hour:"numeric",minute:"2-digit",second:"2-digit"})}`:"Waiting for the first stored-data refresh"}</p>
       </div>
     </section>
@@ -343,23 +345,27 @@ export function RealMatchup(){
       }
       const scoreRows=(scoreResult.data??[]) as ScoreRow[];
       setRecentScores((recentScoreResult.data??[]) as RecentScoreRow[]);
-      const playerFixtures=((playerFixtureResult.data??[]) as HeadlineFixture[]).filter(fixture=>!scoringWindow||fixtureInsideFantasyWeek(fixture,scoringWindow));
+      const candidates=(playerFixtureResult.data??[]) as HeadlineFixture[];
+      const playerFixtures=scoringWindow&&calendarCompetition?fixturesForFantasyWeek(
+        candidates.map(f=>({...f,officialRound:f.gameweek})),scoringWindow,{[calendarCompetition]:gameweek}
+      ):candidates;
       const liveMatchup=matchupResult.data as {home_score:number|string;away_score:number|string;status:Matchup["status"]}|null;
       if(liveMatchup&&(Number(liveMatchup.home_score)!==Number(featured.home_score)||Number(liveMatchup.away_score)!==Number(featured.away_score)||liveMatchup.status!==featured.status)){
         setMatchups(current=>current.map(matchup=>matchup.id===featured.id?{...matchup,...liveMatchup}:matchup));
       }
       const scoredPlayer=(player:PlayerSource,captain:boolean,lineupSet:boolean):Player=>{
         const row=scoreRows.find(score=>score.player_id===player.id);
-        const fixture=fixtureForClub(playerFixtures,player.club);
+        const fixture=playerFixtures.find(f=>isPlayersClub(f.home_team,player.club)||isPlayersClub(f.away_team,player.club))??null;
+        const absence=weekAbsence(fixture,!!scoringWindow&&playerFixtures.length>0,row);
         const hasStoredStats=Boolean(row&&(row.stats_received||row.minutes>0||row.rating!==null||Number(row.fantasy_points)!==0||(Array.isArray(row.score_ledger)&&row.score_ledger.length>0)));
         const dataStatus=resolvePlayerDataStatus({fixtureStatus:fixture?.status,scoreStatus:row?.status,minutes:row?.minutes??0,statsReceived:hasStoredStats});
-        if(!row||!lineupSet)return{...player,captain,score:0,baseScore:0,rating:null,minutes:0,status:"not_started",dataStatus,ledger:[],goals:0,assists:0,yellowCards:0,redCards:0,fixture,stats:null};
+        if(!row||!lineupSet)return{...player,absence,captain,score:0,baseScore:0,rating:null,minutes:0,status:"not_started",dataStatus,ledger:[],goals:0,assists:0,yellowCards:0,redCards:0,fixture,stats:null};
         const baseScore=Number(row.fantasy_points??0);
         const ledger=Array.isArray(row.score_ledger)?row.score_ledger:[];
         const captainScore=captain?Math.floor(baseScore*1.5):baseScore;
         const captainBonus=captainScore-baseScore;
         const scoredLedger=captain?[...ledger,{code:"captain-bonus",label:"Captain +50%",detail:"Captain earns 50% additional fantasy points · final score rounded down",points:captainBonus}]:ledger;
-        return{...player,captain,score:captainScore,baseScore,rating:row.rating,minutes:row.minutes,status:row.status,dataStatus,ledger:scoredLedger,goals:row.goals,assists:row.assists,yellowCards:row.yellow_cards,redCards:row.red_cards,fixture,stats:row};
+        return{...player,absence,captain,score:captainScore,baseScore,rating:row.rating,minutes:row.minutes,status:row.status,dataStatus,ledger:scoredLedger,goals:row.goals,assists:row.assists,yellowCards:row.yellow_cards,redCards:row.red_cards,fixture,stats:row};
       };
       const build=(owner:string,score:number|string):TeamView=>{
         const snapshot=snapshotRows.filter(row=>row.user_id===owner&&row.players).map(row=>({...row,bench_order:null,is_captain:row.is_star_pick}));
@@ -425,7 +431,7 @@ export function RealMatchup(){
             {[{label:"Avg score",home:managerPreviews[0]?.averageFor??0,away:managerPreviews[1]?.averageFor??0},{label:"Avg allowed",home:managerPreviews[0]?.averageAgainst??0,away:managerPreviews[1]?.averageAgainst??0},{label:"Starting XI points",home:managerPreviews[0]?.lineupPoints??0,away:managerPreviews[1]?.lineupPoints??0}].map(metric=>{const max=Math.max(metric.home,metric.away,1);return <div className="comparison-row" key={metric.label}><b>{metric.home.toFixed(metric.label==="Starting XI points"?0:1)}</b><span><small>{metric.label}</small><i><em style={{width:`${metric.home/max*100}%`}}/><em style={{width:`${metric.away/max*100}%`}}/></i></span><b>{metric.away.toFixed(metric.label==="Starting XI points"?0:1)}</b></div>})}
           </div>
           <div className="matchup-form-row">{managerPreviews.map(({team,form})=><div key={team.userId}><small>RECENT FORM</small><span>{form.length?form.map((result,index)=><i className={`form-${result.toLowerCase()}`} key={`${result}-${index}`}>{result}</i>):<em>No results yet</em>}</span></div>)}</div>
-          <div className="impact-players"><div className="impact-heading"><span>PROJECTED IMPACT</span><small>Tap a player for the full report</small></div><div className="impact-grid">{managerPreviews.map(({team,players})=><article key={team.userId}><header>{team.name}</header>{players.length?players.map((player,index)=>{const total=seasonTotalByPlayer.get(player.id);const projection=projectionByPlayer.get(player.id);const appearances=total?.appearances??0;return <button key={player.id} onClick={()=>setSelected(player)} aria-label={`Open ${player.full_name} preview`}><span className="impact-rank">0{index+1}</span><PlayerHeadshot name={player.full_name} position={player.position} photoUrl={player.photo_url}/><span className="impact-copy"><strong>{player.full_name}{player.captain?<i>★</i>:null}</strong><small>{player.position} · {fixtureLabel(player.fixture,player.club)}</small><em>{appearances?`Season ${projection?.pointsPerAppearance.toFixed(1)??"0.0"}${projection?.formAverage!==null&&projection?.formAverage!==undefined?` · Form ${projection.formAverage.toFixed(1)}`:""}`:"No completed appearances"}</em></span><b>{projection?.expectedPoints.toFixed(1)??"0.0"}<small>xPTS</small></b></button>}):<span className="preview-empty">Lineup pending</span>}</article>)}</div></div>
+          <div className="impact-players"><div className="impact-heading"><span>PROJECTED IMPACT</span><small>Tap a player for the full report</small></div><div className="impact-grid">{managerPreviews.map(({team,players})=><article key={team.userId}><header>{team.name}</header>{players.length?players.map((player,index)=>{const total=seasonTotalByPlayer.get(player.id);const projection=projectionByPlayer.get(player.id);const appearances=total?.appearances??0;return <button key={player.id} className={player.absence?"xi-inactive":""} onClick={()=>setSelected(player)} aria-label={`Open ${player.full_name} preview`}><span className="impact-rank">0{index+1}</span><PlayerHeadshot name={player.full_name} position={player.position} photoUrl={player.photo_url}/><span className="impact-copy"><strong>{player.full_name}{player.captain?<i>★</i>:null}</strong><small>{player.position} · {player.absence??fixtureLabel(player.fixture,player.club)}</small><em>{appearances?`Season ${projection?.pointsPerAppearance.toFixed(1)??"0.0"}${projection?.formAverage!==null&&projection?.formAverage!==undefined?` · Form ${projection.formAverage.toFixed(1)}`:""}`:"No completed appearances"}</em></span><b>{projection?.expectedPoints.toFixed(1)??"0.0"}<small>xPTS</small></b></button>}):<span className="preview-empty">Lineup pending</span>}</article>)}</div></div>
           <p className="matchday-note" aria-live="polite"><span/>Live scores and player ledgers take over at kickoff.</p>
         </>:<>
           <span className="simulation-chip">{featured.status==="final"?"FINAL":"PROVISIONAL"}</span>
