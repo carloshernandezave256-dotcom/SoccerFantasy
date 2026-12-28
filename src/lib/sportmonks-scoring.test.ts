@@ -261,3 +261,43 @@ describe('reviewed Dovbyk omitted core statistics', () => {
   expect(() => normalizeDovbyk(s)).toThrow('incomplete scoring statistics: Player 2');
  });
 });
+
+describe('Everton v Sunderland: reviewed zero-touch substitute', () => {
+ const ctx = {fixture_id:1557530,kickoff:'2026-12-26T15:00:00Z',competition_id:39,home_score:0,away_score:2};
+ function example() {
+  const s = source(), f = s.raw_data;
+  s.fixture_id = ctx.fixture_id;
+  s.sportmonks_id = f.id = 19722040;
+  f.starting_at = '2026-12-26 15:00:00';
+  f.participants = [{id:13,name:'Everton',meta:{location:'home'}},{id:3,name:'Sunderland',meta:{location:'away'}}];
+  f.scores = [13,3].map(id=>({description:'CURRENT',participant_id:id,score:{goals:id===3?2:0}}));
+  f.lineups.forEach((l,i)=>{l.team_id=i<11?13:3;});
+  f.lineups[11].player_id=37673230;
+  f.lineups[11].details![0].data.value=71;
+  delete s.player_map['12']; delete s.player_map['23'];
+  s.player_map['37673230']=1011; s.player_map['5666460']=562;
+  f.lineups[22]={id:14675761691,player_id:5666460,player_name:'Wilson Isidor',team_id:3,type_id:12,
+   details:[{type_id:119,data:{value:19}},{type_id:117172,data:{value:22}},{type_id:118,data:{value:6.41}}]};
+  f.events=[{id:159059017,type_id:18,minute:71,participant_id:3,player_id:5666460,related_player_id:37673230,rescinded:null,on_bench:false}];
+  for (const n of [13,14]) {
+   f.lineups[n-1].details!.push({type_id:52,data:{value:1}});
+   f.events.push({id:n,type_id:14,minute:n,participant_id:3,player_id:n,related_player_id:null,rescinded:null});
+  }
+  return s;
+ }
+ it('validates both goals and records only the reviewed supplement',()=>{
+  const notes:string[]=[];
+  const rows=normalizeSportMonks(example(),ctx,ctx.kickoff,{onReviewedEvidence:n=>notes.push(n)});
+  expect(rows.find(r=>r.player_id===562)).toMatchObject({minutes:19,completed_passes:0,rating:6.41});
+  expect(notes).toEqual([expect.stringContaining('5795578')]);
+ });
+ it('rejects a different appearance and conflicting partial stats',()=>{
+  const s=example();
+  s.raw_data.events[0].minute=72;
+  expect(()=>normalize(s,ctx)).toThrow(/reviewed/);
+  const other=example();
+  other.raw_data.lineups[22].details!.push({type_id:120,data:{value:1}});
+  expect(()=>normalize(other,ctx)).toThrow(/conflicts/);
+ });
+});
+

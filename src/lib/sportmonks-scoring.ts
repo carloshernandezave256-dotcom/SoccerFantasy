@@ -42,6 +42,7 @@ function reviewedVoidedPenalty(f:SportMonksFixture,e:SportMonksFixture['events']
 export type SportMonksSource={fixture_id:number;sportmonks_id:number;raw_data:SportMonksFixture;player_map:Record<string,number>};
 export type FixtureContext={fixture_id:number;kickoff:string;competition_id:number;home_score:number;away_score:number};
 const leagues:Record<number,number>={8:39,82:78,301:61,384:135,564:140};
+const REVIEWED_ISIDOR_CORE_NOTE = 'Reviewed supplement: Wilson Isidor, FotMob 5795578 (https://www.fotmob.com/matches/sunderland-vs-everton/2fgq72?player=887703#5795578:tab=facts), 19 minutes, accurate passes 0/0, touches 0; omitted SportMonks 80/116/120 only';
 const REVIEWED_DOVBYK_CORE_NOTE = 'Reviewed supplement: FotMob match 5749702, player 655696 (https://www.fotmob.com/match/5749702); omitted passes/accurate passes/touches only (SportMonks 80/116/120)';
 
 /** Reviewed missing-field evidence, not a general missing-statistics default.
@@ -63,11 +64,12 @@ function reviewedCoreStats(
  stats: Map<number, number | null>,
 ): Map<number, number | null> {
  const fixture = source.raw_data;
- if (fixture.id !== 19713557 || lineup.player_id !== 205978) return stats;
+ const isIsidor = fixture.id === 19722040 && lineup.player_id === 5666460;
+ if (!isIsidor && (fixture.id !== 19713557 || lineup.player_id !== 205978)) return stats;
 
  const coreTypes = [80, 116, 120];
  const fail = (reason: string): never => {
-  throw new Error(`SportMonks ${fixture.id}: reviewed Dovbyk zero evidence ${reason}`);
+  throw new Error(`SportMonks ${fixture.id}: reviewed ${isIsidor ? "Isidor" : "Dovbyk"} zero evidence ${reason}`);
  };
  if (coreTypes.every(type => stats.has(type))) {
   if (coreTypes.some(type => {
@@ -86,7 +88,26 @@ function reviewedCoreStats(
   event.rescinded !== true &&
   (event.player_id === lineup.player_id || event.related_player_id === lineup.player_id));
  const substitution = appearances[0];
- const sameAppearance = source.sportmonks_id === 19713557 &&
+ const sameAppearance = isIsidor ? source.sportmonks_id === 19722040 &&
+  source.fixture_id === 1557530 && context.fixture_id === 1557530 &&
+  fixture.league_id === 8 && context.competition_id === 39 &&
+  fixture.starting_at === '2026-12-26 15:00:00' &&
+  Date.parse(context.kickoff) === Date.parse('2026-12-26T15:00:00Z') &&
+  home?.id === 13 && home.name === 'Everton' &&
+  away?.id === 3 && away.name === 'Sunderland' &&
+  context.home_score === 0 && context.away_score === 2 &&
+  currentScores.length === 2 &&
+  currentScores.some(score => score.participant_id === 13 && score.score.goals === 0) &&
+  currentScores.some(score => score.participant_id === 3 && score.score.goals === 2) &&
+  lineup.id === 14675761691 && lineup.team_id === 3 && lineup.type_id === 12 &&
+  lineup.player_name === 'Wilson Isidor' && source.player_map['5666460'] === 562 &&
+  stats.get(119) === 19 && stats.get(117172) === 22 &&
+  appearances.length === 1 && substitution.id === 159059017 &&
+  substitution.type_id === 18 && substitution.minute === 71 &&
+  substitution.player_id === 5666460 && substitution.related_player_id === 37673230 &&
+  substitution.participant_id === 3 && substitution.on_bench === false &&
+  fixture.lineups.some(player => player.player_id === 37673230 &&
+   player.team_id === 3 && player.type_id === 11) : source.sportmonks_id === 19713557 &&
   source.fixture_id === 1550149 && context.fixture_id === 1550149 &&
   fixture.league_id === 384 && context.competition_id === 135 &&
   fixture.starting_at === '2026-10-17 16:00:00' &&
@@ -252,7 +273,7 @@ export function normalizeSportMonks(source:SportMonksSource,context:FixtureConte
    const providerStats = new Map(details.map(d=>[d.type_id,d.data.value]));
    const coreStats = reviewedCoreStats(source,context,l,providerStats);
    const stats = reviewedGoals.get(l.player_id!) ?? coreStats;
-   if (coreStats !== providerStats) reviewedEvidence.add(REVIEWED_DOVBYK_CORE_NOTE);
+   if (coreStats !== providerStats) reviewedEvidence.add(f.id === 19722040 ? REVIEWED_ISIDOR_CORE_NOTE : REVIEWED_DOVBYK_CORE_NOTE);
    const value=(id:number)=>{const n=stats.get(id);if(n===undefined)return 0;if(typeof n!=='number'||!Number.isFinite(n)||n<0)return fail(`invalid stat ${id}: ${l.player_name}`);return n;};
    let minutes=stats.get(119);
    // Cumulative minutes include stoppage time and still prove a short late appearance.
@@ -303,3 +324,4 @@ export function normalizeSportMonks(source:SportMonksSource,context:FixtureConte
  for (const note of reviewedEvidence) options.onReviewedEvidence?.(note);
  return rows;
 }
+
